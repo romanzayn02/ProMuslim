@@ -1,0 +1,175 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and lifetime tasbih/language preferences synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google profile (max 80 chars)."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional Google profile photo HTTPS URL (max 500 chars)."
+        },
+        "tasbihLifetimeTotal": {
+          "type": "integer",
+          "description": "Cumulative lifetime tasbih dhikr count."
+        },
+        "appLanguage": {
+          "type": "string",
+          "enum": ["en", "bn"],
+          "description": "Preferred UI language code."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on every write."
+        }
+      },
+      "required": ["userId", "displayName", "tasbihLifetimeTotal", "appLanguage", "createdAt", "updatedAt"]
+    },
+    "DailyIbadahLog": {
+      "title": "DailyIbadahLog",
+      "description": "Per-day Salah completions, daily Sunnah amal completions, and excuse-day flags for streak synchronization.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "dateIso": {
+          "type": "string",
+          "description": "ISO calendar date in yyyy-MM-dd format (matches document ID)."
+        },
+        "completedPrayers": {
+          "type": "array",
+          "description": "List of completed obligatory prayer IDs (max 10 items)."
+        },
+        "completedAmals": {
+          "type": "array",
+          "description": "List of completed daily Sunnah amal IDs (max 30 items)."
+        },
+        "excused": {
+          "type": "boolean",
+          "description": "Whether this date is marked as an excused day."
+        },
+        "ramadanDay": {
+          "type": "boolean",
+          "description": "Whether this excused date falls in Ramadan."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on every write."
+        }
+      },
+      "required": ["userId", "dateIso", "completedPrayers", "completedAmals", "excused", "ramadanDay", "createdAt", "updatedAt"]
+    },
+    "QuranBookmark": {
+      "title": "QuranBookmark",
+      "description": "Bookmarked Qur'an ayah synced for a signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "surahNumber": {
+          "type": "integer",
+          "description": "Surah number (1 to 114)."
+        },
+        "ayahNumber": {
+          "type": "integer",
+          "description": "Ayah number within the Surah (1 to 286)."
+        },
+        "surahEnglishName": {
+          "type": "string",
+          "description": "English name of the Surah (max 80 chars)."
+        },
+        "surahArabicName": {
+          "type": "string",
+          "description": "Arabic name of the Surah (max 80 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on every write."
+        }
+      },
+      "required": ["userId", "surahNumber", "ayahNumber", "surahEnglishName", "surahArabicName", "createdAt", "updatedAt"]
+    },
+    "UserAppSettings": {
+      "title": "UserAppSettings",
+      "description": "Complete serialized user settings snapshot synced across devices for signed-in users.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "settingsJson": {
+          "type": "string",
+          "description": "Serialized JSON payload containing all user preferences, theme, calculation, alert, and UI settings (max 24000 chars)."
+        },
+        "clientUpdatedAtMs": {
+          "type": "integer",
+          "description": "Client epoch millisecond timestamp of the latest local settings change for conflict resolution."
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "description": "Settings payload schema version (1..100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp() on every write."
+        }
+      },
+      "required": ["userId", "settingsJson", "clientUpdatedAtMs", "schemaVersion", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and lifetime ibadah totals."
+    },
+    "/users/{userId}/settings/{docId}": {
+      "schema": { "$ref": "#/entities/UserAppSettings" },
+      "description": "Owner-only full app settings snapshot document (fixed docId 'app_settings')."
+    },
+    "/users/{userId}/dailyLogs/{dateIso}": {
+      "schema": { "$ref": "#/entities/DailyIbadahLog" },
+      "description": "Owner-only daily prayer, amal, and excuse-day completion logs."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/QuranBookmark" },
+      "description": "Owner-only synced Qur'an ayah bookmarks."
+    }
+  }
+}

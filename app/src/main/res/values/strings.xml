@@ -1,0 +1,99 @@
+<resources>
+    <string name="app_name">Pro Muslim</string>
+
+    <!-- Navigation -->
+    <string name="nav_prayer">Prayer</string>
+    <string name="nav_quran">Qur\'an</string>
+    <string name="nav_qibla">Qibla</string>
+    <string name="nav_adhkar">Adhkar</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Prayer Dashboard -->
+    <string name="greeting_salam">Assalamu Alaikum</string>
+    <string name="privacy_badge">Ad-Free &amp; Private</string>
+    <string name="next_prayer_label">NEXT PRAYER</string>
+    <string name="time_remaining_format">in %1$s</string>
+    <string name="detect_gps_location">Use GPS</string>
+    <string name="change_location">Change City</string>
+    <string name="calculation_method">Calculation Method</string>
+    <string name="daily_salah_schedule">Today\'s Salah Schedule</string>
+    <string name="daily_tracker_progress">%1$d of 5 Obligatory Prayers Logged</string>
+    <string name="prayer_fajr">Fajr</string>
+    <string name="prayer_sunrise">Sunrise</string>
+    <string name="prayer_dhuhr">Dhuhr</string>
+    <string name="prayer_asr">Asr</string>
+    <string name="prayer_maghrib">Maghrib</string>
+    <string name="prayer_isha">Isha</string>
+    <string name="sunrise_note">Non-obligatory</string>
+    <string name="mark_prayer_completed">Toggle %1$s prayer completion</string>
+    <string name="verse_of_the_day">Daily Reflection</string>
+    <string name="continue_reading_quran">Continue Reading</string>
+    <string name="search_city_title">Select Location</string>
+    <string name="search_city_placeholder">Search 64 BD districts or world city…</string>
+    <string name="use_device_location">Detect Current Location via GPS</string>
+    <string name="popular_cities">Popular Cities</string>
+    <string name="close_dialog">Close</string>
+
+    <!-- Quran Screen -->
+    <string name="quran_title">The Noble Qur\'an</string>
+    <string name="quran_subtitle">114 Surahs • Uthmani Script &amp; Translation</string>
+    <string name="search_surah_placeholder">Search Surah by name, meaning, or number…</string>
+    <string name="tab_all_surahs">All Surahs</string>
+    <string name="tab_bookmarked_ayahs">Bookmarks</string>
+    <string name="last_read_label">LAST READ</string>
+    <string name="surah_meta_format">%1$s • %2$d Ayahs</string>
+    <string name="ayah_number_format">Ayah %1$d</string>
+    <string name="empty_bookmarks_title">No Bookmarked Ayahs Yet</string>
+    <string name="empty_bookmarks_subtitle">Tap the bookmark icon on any verse while reading a Surah to save it here for quick reflection.</string>
+    <string name="bismillah_arabic">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</string>
+    <string name="bismillah_translation">In the name of Allah, the Entirely Merciful, the Especially Merciful.</string>
+    <string name="play_surah_audio">Play Surah Recitation</string>
+    <string name="stop_surah_audio">Stop Recitation</string>
+    <string name="play_ayah_audio">Play Ayah Audio</string>
+    <string name="bookmark_ayah">Bookmark Ayah</string>
+    <string name="share_ayah">Share Ayah</string>
+    <string name="arabic_font_size">Arabic Script Size</string>
+    <string name="retry_action">Retry</string>
+    <string name="back_action">Navigate back</string>
+
+    <!-- Qibla Screen -->
+    <string name="qibla_title">Qibla Finder</string>
+    <string name="qibla_subtitle">Direction toward Masjid al-Haram, Makkah</string>
+    <string name="qibla_bearing_label">Qibla Bearing</string>
+    <string name="device_heading_label">Compass Heading</string>
+    <string name="distance_to_kaaba_label">Distance to Kaaba</string>
+    <string name="qibla_aligned_badge">Aligned with the Qibla</string>
+    <string name="qibla_turn_instruction">Rotate %1$d° %2$s to face Qibla</string>
+    <string name="direction_right">right</string>
+    <string name="direction_left">left</string>
+    <string name="sensor_live_active">Live Magnetometer Active • Move phone in figure-8 to calibrate</string>
+    <string name="sensor_manual_mode">No magnetometer detected • Drag slider to align North</string>
+    <string name="manual_north_heading">Manual Heading Simulator</string>
+
+    <!-- Adhkar, Tasbih & 99 Names -->
+    <string name="adhkar_title">Dhikr &amp; Supplications</string>
+    <string name="tab_tasbih">Tasbih</string>
+    <string name="tab_duas">Duas</string>
+    <string name="tab_asma">99 Names</string>
+    <string name="tasbih_tap_hint">Tap anywhere inside the circle to count Dhikr</string>
+    <string name="tasbih_session_total">Session: %1$d</string>
+    <string name="tasbih_lifetime_total">Lifetime: %1$d</string>
+    <string name="tasbih_reset">Reset Counter</string>
+    <string name="tasbih_target_format">Target: %1$s</string>
+    <string name="search_dua_placeholder">Search Duas or categories…</string>
+    <string name="search_names_placeholder">Search the 99 Names of Allah…</string>
+    <string name="dua_repeat_format">%1$d / %2$d</string>
+    <string name="dua_completed">Completed</string>
+    <string name="theme_toggle_desc">Toggle light and dark theme</string>
+
+    <!-- Home Screen Widget -->
+    <string name="widget_prayer_label">Pro Muslim — Next Prayer &amp; Mute</string>
+    <string name="widget_prayer_description">Shows your next prayer time with a 1-tap notification mute toggle.</string>
+    <string name="widget_default_eyebrow">NEXT PRAYER</string>
+    <string name="widget_default_prayer_name">Fajr</string>
+    <string name="widget_default_prayer_time">--:--</string>
+    <string name="widget_default_subtext">Tap to open Pro Muslim</string>
+    <string name="widget_mute_active">Active</string>
+    <string name="widget_mute_paused">Paused</string>
+    <string name="widget_mute_button_desc">Toggle suspend prayer notifications</string>
+</resources>

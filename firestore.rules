@@ -1,0 +1,164 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateIso(dateIso) {
+      return dateIso is string && dateIso.size() == 10 && dateIso.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['userId', 'displayName', 'tasbihLifetimeTotal', 'appLanguage', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'displayName', 'photoUrl', 'tasbihLifetimeTotal', 'appLanguage', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        data.tasbihLifetimeTotal is int && data.tasbihLifetimeTotal >= 0 && data.tasbihLifetimeTotal <= 100000000 &&
+        data.appLanguage is string && data.appLanguage in ['en', 'bn'] &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDailyIbadahLog(data, userId, dateIso) {
+      return data.keys().hasAll(['userId', 'dateIso', 'completedPrayers', 'completedAmals', 'excused', 'ramadanDay', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'dateIso', 'completedPrayers', 'completedAmals', 'excused', 'ramadanDay', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId == userId &&
+        data.dateIso is string && data.dateIso == dateIso && isValidDateIso(data.dateIso) &&
+        data.completedPrayers is list && data.completedPrayers.size() <= 10 &&
+        (data.completedPrayers.size() == 0 || (data.completedPrayers[0] is string && data.completedPrayers[0].size() <= 32)) &&
+        data.completedAmals is list && data.completedAmals.size() <= 30 &&
+        (data.completedAmals.size() == 0 || (data.completedAmals[0] is string && data.completedAmals[0].size() <= 64)) &&
+        data.excused is bool &&
+        data.ramadanDay is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidQuranBookmark(data, userId) {
+      return data.keys().hasAll(['userId', 'surahNumber', 'ayahNumber', 'surahEnglishName', 'surahArabicName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'surahNumber', 'ayahNumber', 'surahEnglishName', 'surahArabicName', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId == userId &&
+        data.surahNumber is int && data.surahNumber >= 1 && data.surahNumber <= 114 &&
+        data.ayahNumber is int && data.ayahNumber >= 1 && data.ayahNumber <= 286 &&
+        data.surahEnglishName is string && data.surahEnglishName.size() >= 1 && data.surahEnglishName.size() <= 80 &&
+        data.surahArabicName is string && data.surahArabicName.size() >= 1 && data.surahArabicName.size() <= 80 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserAppSettings(data, userId) {
+      return data.keys().hasAll(['userId', 'settingsJson', 'clientUpdatedAtMs', 'schemaVersion', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'settingsJson', 'clientUpdatedAtMs', 'schemaVersion', 'createdAt', 'updatedAt']) &&
+        data.userId is string && data.userId == userId &&
+        data.settingsJson is string && data.settingsJson.size() >= 2 && data.settingsJson.size() <= 64000 &&
+        data.clientUpdatedAtMs is int && data.clientUpdatedAtMs >= 0 &&
+        data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        resource != null &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'tasbihLifetimeTotal', 'appLanguage', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /settings/{docId} {
+        allow get: if isOwner(userId) && docId == 'app_settings';
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          docId == 'app_settings' &&
+          isValidUserAppSettings(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          resource != null &&
+          docId == 'app_settings' &&
+          isValidUserAppSettings(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['settingsJson', 'clientUpdatedAtMs', 'schemaVersion', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && docId == 'app_settings';
+      }
+
+      match /dailyLogs/{dateIso} {
+        allow get: if isOwner(userId) && isValidDateIso(dateIso);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidDateIso(dateIso) &&
+          isValidDailyIbadahLog(incoming(), userId, dateIso);
+
+        allow update: if isOwner(userId) &&
+          resource != null &&
+          isValidDateIso(dateIso) &&
+          isValidDailyIbadahLog(incoming(), userId, dateIso) &&
+          incoming().userId == existing().userId &&
+          incoming().dateIso == existing().dateIso &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['completedPrayers', 'completedAmals', 'excused', 'ramadanDay', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidDateIso(dateIso);
+      }
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwner(userId) && isValidId(bookmarkId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(bookmarkId) &&
+          isValidQuranBookmark(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          resource != null &&
+          isValidId(bookmarkId) &&
+          isValidQuranBookmark(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['surahEnglishName', 'surahArabicName', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(bookmarkId);
+      }
+    }
+  }
+}

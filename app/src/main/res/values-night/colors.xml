@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pro Muslim Home Screen Widget (Dark Sanctuary Emerald) -->
+    <color name="widget_bg_start">#FF072A21</color>
+    <color name="widget_bg_end">#FF0E3D30</color>
+    <color name="widget_stroke">#4D6FE3BF</color>
+    <color name="widget_eyebrow_text">#FFEDC468</color>
+    <color name="widget_title_text">#FFF2F7F5</color>
+    <color name="widget_time_text">#FF6FE3BF</color>
+    <color name="widget_subtext">#FFB4CEC4</color>
+    <color name="widget_subtext_paused">#FFFDBA74</color>
+    <color name="widget_pill_active_bg">#FF135C47</color>
+    <color name="widget_pill_active_stroke">#666FE3BF</color>
+    <color name="widget_pill_active_fg">#FFE8FFF7</color>
+    <color name="widget_pill_paused_bg">#FF5C2416</color>
+    <color name="widget_pill_paused_stroke">#99FB923C</color>
+    <color name="widget_pill_paused_fg">#FFFFE2C8</color>
+</resources>

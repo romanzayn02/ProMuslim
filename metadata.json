@@ -1,0 +1,8 @@
+{
+  "name": "Pro Muslim",
+  "description": "A comprehensive Islamic app featuring prayer times, Quran reading, Qibla direction, and daily supplications for your spiritual journey.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

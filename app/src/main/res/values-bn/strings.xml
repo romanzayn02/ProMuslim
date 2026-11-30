@@ -1,0 +1,88 @@
+<resources>
+    <string name="app_name">Pro Muslim</string>
+
+    <!-- Navigation -->
+    <string name="nav_prayer">নামাজ</string>
+    <string name="nav_quran">কুরআন</string>
+    <string name="nav_qibla">কিবলা</string>
+    <string name="nav_adhkar">দোয়া ও যিকির</string>
+    <string name="nav_settings">সেটিংস</string>
+
+    <!-- Prayer Dashboard -->
+    <string name="greeting_salam">আসসালামু আলাইকুম</string>
+    <string name="privacy_badge">বিজ্ঞাপনমুক্ত ও নিরাপদ</string>
+    <string name="next_prayer_label">পরবর্তী ওয়াক্ত</string>
+    <string name="time_remaining_format">বাকি %1$s</string>
+    <string name="detect_gps_location">জিপিএস লোকেশন</string>
+    <string name="change_location">জেলা / শহর পরিবর্তন</string>
+    <string name="calculation_method">হিসাব পদ্ধতি</string>
+    <string name="daily_salah_schedule">আজকের নামাজের ওয়াক্তসমূহ</string>
+    <string name="daily_tracker_progress">৫ ওয়াক্ত ফরজ নামাজের %1$d ওয়াক্ত সম্পন্ন</string>
+    <string name="prayer_fajr">ফজর</string>
+    <string name="prayer_sunrise">সূর্যোদয়</string>
+    <string name="prayer_dhuhr">যোহর</string>
+    <string name="prayer_asr">আসর</string>
+    <string name="prayer_maghrib">মাগরিব</string>
+    <string name="prayer_isha">ইশা</string>
+    <string name="sunrise_note">নামাজ নিষিদ্ধ সময়</string>
+    <string name="mark_prayer_completed">%1$s নামাজ সম্পন্ন চিহ্নিত করুন</string>
+    <string name="verse_of_the_day">আজকের অনুপ্রেরণা</string>
+    <string name="continue_reading_quran">তিলাওয়াত চালিয়ে যান</string>
+    <string name="search_city_title">জেলা বা শহর নির্বাচন করুন</string>
+    <string name="search_city_placeholder">বাংলাদেশের ৬৪ জেলা বা বিশ্বের শহর খুঁজুন…</string>
+    <string name="use_device_location">জিপিএস দিয়ে বর্তমান অবস্থান নির্ণয় করুন</string>
+    <string name="popular_cities">জনপ্রিয় জেলা ও শহরসমূহ</string>
+    <string name="close_dialog">বন্ধ করুন</string>
+
+    <!-- Quran Screen -->
+    <string name="quran_title">আল-কুরআনুল কারীম</string>
+    <string name="quran_subtitle">১১৪টি সূরা • উসমানী লিপি ও অনুবাদ</string>
+    <string name="search_surah_placeholder">সূরার নাম, অর্থ বা নম্বর দিয়ে খুঁজুন…</string>
+    <string name="tab_all_surahs">সকল সূরা</string>
+    <string name="tab_bookmarked_ayahs">বুকমার্ক</string>
+    <string name="last_read_label">সর্বশেষ পঠিত</string>
+    <string name="surah_meta_format">%1$s • %2$d আয়াত</string>
+    <string name="ayah_number_format">আয়াত %1$d</string>
+    <string name="empty_bookmarks_title">এখনও কোনো আয়াত বুকমার্ক করা হয়নি</string>
+    <string name="empty_bookmarks_subtitle">যেকোনো সূরা পড়ার সময় বুকমার্ক আইকনে ট্যাপ করে আয়াত সংরক্ষণ করুন।</string>
+    <string name="bismillah_arabic">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</string>
+    <string name="bismillah_translation">পরম করুণাময় অসীম দয়ালু আল্লাহর নামে শুরু করছি।</string>
+    <string name="play_surah_audio">পূর্ণ সূরা তিলাওয়াত শুনুন</string>
+    <string name="stop_surah_audio">তিলাওয়াত থামান</string>
+    <string name="play_ayah_audio">আয়াতের তিলাওয়াত শুনুন</string>
+    <string name="bookmark_ayah">আয়াত বুকমার্ক করুন</string>
+    <string name="share_ayah">আয়াত শেয়ার করুন</string>
+    <string name="arabic_font_size">আরবি ফন্টের আকার</string>
+    <string name="retry_action">পুনরায় চেষ্টা করুন</string>
+    <string name="back_action">ফিরে যান</string>
+
+    <!-- Qibla Screen -->
+    <string name="qibla_title">কিবলা কম্পাস</string>
+    <string name="qibla_subtitle">পবিত্র কাবা শরীফের (মক্কা) সঠিক দিক</string>
+    <string name="qibla_bearing_label">কিবলার কোণ</string>
+    <string name="device_heading_label">কম্পাসের দিক</string>
+    <string name="distance_to_kaaba_label">কাবার দূরত্ব</string>
+    <string name="qibla_aligned_badge">সঠিকভাবে কিবলামুখী হয়েছেন</string>
+    <string name="qibla_turn_instruction">কিবলামুখী হতে %1$d° %2$s ঘুরুন</string>
+    <string name="direction_right">ডানে</string>
+    <string name="direction_left">বামে</string>
+    <string name="sensor_live_active">লাইভ ম্যাগনেটোমিটার সক্রিয় • ক্যালিব্রেট করতে ফোনটি ৮ (8) আকারে ঘোরান</string>
+    <string name="sensor_manual_mode">ম্যাগনেটোমিটার সেন্সর নেই • স্লাইডার সরিয়ে উত্তর দিক মেলান</string>
+    <string name="manual_north_heading">ম্যানুয়াল কম্পাস দিক</string>
+
+    <!-- Adhkar, Tasbih & 99 Names -->
+    <string name="adhkar_title">তাসবীহ, দোয়া ও আসমাউল হুসনা</string>
+    <string name="tab_tasbih">তাসবীহ</string>
+    <string name="tab_duas">মাসনূন দোয়া</string>
+    <string name="tab_asma">৯৯ নাম</string>
+    <string name="tasbih_tap_hint">যিকির গণনা করতে বৃত্তের ভেতরে ট্যাপ করুন</string>
+    <string name="tasbih_session_total">চলমান: %1$d</string>
+    <string name="tasbih_lifetime_total">সর্বমোট: %1$d</string>
+    <string name="tasbih_reset">রিসেট করুন</string>
+    <string name="tasbih_target_format">লক্ষ্য: %1$s</string>
+    <string name="search_dua_placeholder">দোয়া বা ক্যাটাগরি খুঁজুন…</string>
+    <string name="search_names_placeholder">আল্লাহর ৯৯টি নাম খুঁজুন…</string>
+    <string name="dua_repeat_format">%1$d / %2$d</string>
+    <string name="dua_completed">সম্পন্ন</string>
+    <string name="theme_toggle_desc">লাইট ও ডার্ক থিম পরিবর্তন</string>
+</resources>

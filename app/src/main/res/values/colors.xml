@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="purple_200">#FFBB86FC</color>
+    <color name="purple_500">#FF6200EE</color>
+    <color name="purple_700">#FF3700B3</color>
+    <color name="teal_200">#FF03DAC5</color>
+    <color name="teal_700">#FF018786</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <!-- Pro Muslim Home Screen Widget (Light Sanctuary Emerald) -->
+    <color name="widget_bg_start">#FFF9F6EE</color>
+    <color name="widget_bg_end">#FFEAF5EF</color>
+    <color name="widget_stroke">#330A5C46</color>
+    <color name="widget_eyebrow_text">#FF0A5C46</color>
+    <color name="widget_title_text">#FF0D1E19</color>
+    <color name="widget_time_text">#FF0A5C46</color>
+    <color name="widget_subtext">#FF435952</color>
+    <color name="widget_subtext_paused">#FF9A3412</color>
+    <color name="widget_pill_active_bg">#FF0A5C46</color>
+    <color name="widget_pill_active_stroke">#408F6112</color>
+    <color name="widget_pill_active_fg">#FFFFFFFF</color>
+    <color name="widget_pill_paused_bg">#FFFEE2D5</color>
+    <color name="widget_pill_paused_stroke">#80C2410C</color>
+    <color name="widget_pill_paused_fg">#FF9A3412</color>
+</resources>
