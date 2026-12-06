@@ -309,7 +309,8 @@ fun TimedSuspendDurationSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = { AdaptiveSheetDragHandle() },
-        containerColor = adaptiveSheetContainerColor()
+        containerColor = adaptiveSheetContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         Column(
             modifier = Modifier
@@ -466,6 +467,7 @@ fun PinPrayerWidgetCard(
             },
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             border = BorderStroke(0.9.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)),
             modifier = Modifier
                 .fillMaxWidth()

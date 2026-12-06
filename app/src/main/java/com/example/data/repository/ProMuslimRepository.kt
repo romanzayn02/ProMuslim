@@ -25,6 +25,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.ConcurrentHashMap
 
 data class BaseTimingsRecord(
     val dateIso: String,
@@ -45,11 +46,29 @@ class ProMuslimRepository(
     private val geocodingApi: GeocodingApiService
 ) {
 
+    private val pendingRemoteBookmarks: MutableSet<Pair<Int, Int>> = ConcurrentHashMap.newKeySet()
+
     suspend fun ensureSeeded() = withContext(Dispatchers.IO) {
         dao.upsertSurahs(SurahCatalog.all114Surahs)
         val existingFatihah = dao.getAyahsForSurahSnapshot(1)
         if (existingFatihah.isEmpty() || existingFatihah.first().translationBn.isBlank()) {
-            dao.upsertAyahs(SurahCatalog.preBundledAyahs)
+            val preBundledSurahs = SurahCatalog.preBundledAyahs.map { it.surahNumber }.distinct()
+            val existingBookmarks = buildSet {
+                for (surahNum in preBundledSurahs) {
+                    dao.getBookmarkedAyahNumbersInSurah(surahNum).forEach {
+                        add(it.surahNumber to it.ayahNumberInSurah)
+                    }
+                }
+            }
+            val merged = SurahCatalog.preBundledAyahs.map { ayah ->
+                val key = ayah.surahNumber to ayah.ayahNumberInSurah
+                if (key in existingBookmarks || key in pendingRemoteBookmarks) {
+                    ayah.copy(isBookmarked = true)
+                } else {
+                    ayah
+                }
+            }
+            dao.upsertAyahs(merged)
         }
     }
 
@@ -106,9 +125,13 @@ class ProMuslimRepository(
                 }
 
                 val surahMeta = SurahCatalog.all114Surahs.firstOrNull { it.number == surahNumber }
+                val pendingForSurah = pendingRemoteBookmarks
+                    .filter { it.first == surahNumber }
+                    .map { it.second }
+                    .toSet()
                 val bookmarkedSet = dao.getBookmarkedAyahNumbersInSurah(surahNumber)
                     .map { it.ayahNumberInSurah }
-                    .toSet()
+                    .toSet() + pendingForSurah
 
                 val entities = arabicEdition.ayahs.mapIndexed { index, arAyah ->
                     val ayahInSurah = arAyah.numberInSurah
@@ -140,10 +163,16 @@ class ProMuslimRepository(
                 }
 
                 dao.upsertAyahs(entities)
+                for (ayahNum in pendingForSurah) {
+                    pendingRemoteBookmarks.remove(surahNumber to ayahNum)
+                }
             }
         }
 
     suspend fun toggleAyahBookmark(surahNumber: Int, ayahNumber: Int, currentlyBookmarked: Boolean) {
+        if (currentlyBookmarked) {
+            pendingRemoteBookmarks.remove(surahNumber to ayahNumber)
+        }
         dao.setAyahBookmarked(surahNumber, ayahNumber, !currentlyBookmarked)
     }
 
@@ -216,38 +245,36 @@ class ProMuslimRepository(
         isRamadanDay: Boolean
     ) = withContext(Dispatchers.IO) {
         if (dateIso.length != 10) return@withContext
-        for (prayerId in completedPrayerIds) {
-            dao.upsertPrayerCompletion(
-                PrayerCompletionEntity(
-                    dateIso = dateIso,
-                    prayerId = prayerId,
-                    isCompleted = true
-                )
-            )
-        }
-        for (amalId in completedAmalIds) {
-            dao.upsertAmalCompletion(
-                DailyAmalCompletionEntity(
-                    dateIso = dateIso,
-                    amalId = amalId,
-                    isCompleted = true
-                )
-            )
-        }
-        if (isExcused || isRamadanDay) {
-            dao.upsertExcuseDay(
-                DailyExcuseDayEntity(
-                    dateIso = dateIso,
-                    isExcused = isExcused,
-                    isRamadanDay = isRamadanDay
-                )
-            )
+        dao.reconcileDailyLogFromRemote(
+            dateIso = dateIso,
+            completedPrayerIds = completedPrayerIds,
+            completedAmalIds = completedAmalIds,
+            isExcused = isExcused,
+            isRamadanDay = isRamadanDay
+        )
+    }
+
+    /**
+     * Marks a remotely synced bookmark in Room. Returns `true` if the Ayah row already existed
+     * locally and was updated, or `false` if the Surah is not yet cached (the key is retained
+     * in [pendingRemoteBookmarks] so it is applied automatically as soon as the Surah is cached).
+     */
+    suspend fun applyRemoteBookmark(surahNumber: Int, ayahNumber: Int): Boolean = withContext(Dispatchers.IO) {
+        if (surahNumber !in 1..114 || ayahNumber !in 1..286) return@withContext false
+        val updated = dao.setAyahBookmarked(surahNumber, ayahNumber, true)
+        if (updated > 0) {
+            pendingRemoteBookmarks.remove(surahNumber to ayahNumber)
+            true
+        } else {
+            pendingRemoteBookmarks.add(surahNumber to ayahNumber)
+            false
         }
     }
 
-    suspend fun applyRemoteBookmark(surahNumber: Int, ayahNumber: Int) = withContext(Dispatchers.IO) {
+    suspend fun removeRemoteBookmark(surahNumber: Int, ayahNumber: Int) = withContext(Dispatchers.IO) {
         if (surahNumber !in 1..114 || ayahNumber !in 1..286) return@withContext
-        dao.setAyahBookmarked(surahNumber, ayahNumber, true)
+        pendingRemoteBookmarks.remove(surahNumber to ayahNumber)
+        dao.setAyahBookmarked(surahNumber, ayahNumber, false)
     }
 
     /**

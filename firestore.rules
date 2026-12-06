@@ -45,15 +45,45 @@ service cloud.firestore {
         data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
+    function isValidListItem(items, idx, maxLen) {
+      return items.size() <= idx || (items[idx] is string && items[idx].size() >= 1 && items[idx].size() <= maxLen);
+    }
+
+    function isValidStringList10(items, maxLen) {
+      return items is list && items.size() <= 10 &&
+        isValidListItem(items, 0, maxLen) && isValidListItem(items, 1, maxLen) &&
+        isValidListItem(items, 2, maxLen) && isValidListItem(items, 3, maxLen) &&
+        isValidListItem(items, 4, maxLen) && isValidListItem(items, 5, maxLen) &&
+        isValidListItem(items, 6, maxLen) && isValidListItem(items, 7, maxLen) &&
+        isValidListItem(items, 8, maxLen) && isValidListItem(items, 9, maxLen);
+    }
+
+    function isValidStringList30(items, maxLen) {
+      return items is list && items.size() <= 30 &&
+        isValidListItem(items, 0, maxLen) && isValidListItem(items, 1, maxLen) &&
+        isValidListItem(items, 2, maxLen) && isValidListItem(items, 3, maxLen) &&
+        isValidListItem(items, 4, maxLen) && isValidListItem(items, 5, maxLen) &&
+        isValidListItem(items, 6, maxLen) && isValidListItem(items, 7, maxLen) &&
+        isValidListItem(items, 8, maxLen) && isValidListItem(items, 9, maxLen) &&
+        isValidListItem(items, 10, maxLen) && isValidListItem(items, 11, maxLen) &&
+        isValidListItem(items, 12, maxLen) && isValidListItem(items, 13, maxLen) &&
+        isValidListItem(items, 14, maxLen) && isValidListItem(items, 15, maxLen) &&
+        isValidListItem(items, 16, maxLen) && isValidListItem(items, 17, maxLen) &&
+        isValidListItem(items, 18, maxLen) && isValidListItem(items, 19, maxLen) &&
+        isValidListItem(items, 20, maxLen) && isValidListItem(items, 21, maxLen) &&
+        isValidListItem(items, 22, maxLen) && isValidListItem(items, 23, maxLen) &&
+        isValidListItem(items, 24, maxLen) && isValidListItem(items, 25, maxLen) &&
+        isValidListItem(items, 26, maxLen) && isValidListItem(items, 27, maxLen) &&
+        isValidListItem(items, 28, maxLen) && isValidListItem(items, 29, maxLen);
+    }
+
     function isValidDailyIbadahLog(data, userId, dateIso) {
       return data.keys().hasAll(['userId', 'dateIso', 'completedPrayers', 'completedAmals', 'excused', 'ramadanDay', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly(['userId', 'dateIso', 'completedPrayers', 'completedAmals', 'excused', 'ramadanDay', 'createdAt', 'updatedAt']) &&
         data.userId is string && data.userId == userId &&
         data.dateIso is string && data.dateIso == dateIso && isValidDateIso(data.dateIso) &&
-        data.completedPrayers is list && data.completedPrayers.size() <= 10 &&
-        (data.completedPrayers.size() == 0 || (data.completedPrayers[0] is string && data.completedPrayers[0].size() <= 32)) &&
-        data.completedAmals is list && data.completedAmals.size() <= 30 &&
-        (data.completedAmals.size() == 0 || (data.completedAmals[0] is string && data.completedAmals[0].size() <= 64)) &&
+        isValidStringList10(data.completedPrayers, 32) &&
+        isValidStringList30(data.completedAmals, 64) &&
         data.excused is bool &&
         data.ramadanDay is bool &&
         data.createdAt is timestamp && data.createdAt <= request.time &&

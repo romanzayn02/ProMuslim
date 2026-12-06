@@ -96,13 +96,15 @@
         </receiver>
 
         <receiver
+            android:name=".widget.PrayerWidgetActionReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".widget.PrayerWidgetProvider"
             android:exported="true"
             android:label="@string/widget_prayer_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.example.widget.ACTION_TOGGLE_SUSPEND" />
-                <action android:name="com.example.widget.ACTION_WIDGET_REFRESH" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

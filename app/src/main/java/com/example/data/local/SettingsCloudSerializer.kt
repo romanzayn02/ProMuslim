@@ -16,6 +16,8 @@ import com.example.domain.model.LiquidGlassConfig
 import com.example.domain.model.NavBarHideMode
 import com.example.domain.model.PrayerAlertSoundOption
 import com.example.domain.model.PrayerAlertsSettings
+import com.example.domain.model.TasbihHapticStyle
+import com.example.domain.model.TasbihTapSound
 import com.example.domain.model.ThemePreference
 import com.example.domain.model.WaqtMinuteOffsets
 import org.json.JSONArray
@@ -99,6 +101,8 @@ object SettingsCloudSerializer {
         root.put("tasbihCurrent", s.tasbihCurrent)
         root.put("tasbihSessionTotal", s.tasbihSessionTotal)
         root.put("tasbihLifetimeTotal", s.tasbihLifetimeTotal)
+        root.put("tasbihHapticStyle", s.tasbihHapticStyle.code)
+        root.put("tasbihTapSound", s.tasbihTapSound.code)
         root.put("favoriteDuaIds", JSONArray(s.favoriteDuaIds.sorted()))
 
         root.put("isPeriodModeActive", s.isPeriodModeActive)
@@ -405,7 +409,7 @@ object SettingsCloudSerializer {
             sahriWarningMinutes = root.optInt("sahriWarningMinutes", currentLocal.sahriWarningMinutes)
                 .coerceIn(0, 10),
             forbiddenBufferMinutes = root.optInt("forbiddenBufferMinutes", currentLocal.forbiddenBufferMinutes)
-                .coerceIn(10, 20),
+                .coerceIn(10, 23),
             waqtOffsets = waqtOffsets,
             use24HourFormat = root.optBoolean("use24HourFormat", currentLocal.use24HourFormat),
             themePreference = ThemePreference.fromCode(
@@ -426,6 +430,12 @@ object SettingsCloudSerializer {
             tasbihCurrent = root.optInt("tasbihCurrent", currentLocal.tasbihCurrent).coerceAtLeast(0),
             tasbihSessionTotal = root.optInt("tasbihSessionTotal", currentLocal.tasbihSessionTotal).coerceAtLeast(0),
             tasbihLifetimeTotal = maxOf(currentLocal.tasbihLifetimeTotal, remoteTasbihLifetime),
+            tasbihHapticStyle = TasbihHapticStyle.fromCode(
+                root.optString("tasbihHapticStyle", currentLocal.tasbihHapticStyle.code)
+            ),
+            tasbihTapSound = TasbihTapSound.fromCode(
+                root.optString("tasbihTapSound", currentLocal.tasbihTapSound.code)
+            ),
             favoriteDuaIds = favoriteDuaIds,
             prayerAlerts = prayerAlerts,
             homeUi = homeUi,

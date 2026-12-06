@@ -33,6 +33,8 @@ import com.example.domain.model.PrayerName
 import com.example.domain.model.AppColorPalette
 import com.example.domain.model.DesignStyle
 import com.example.domain.model.LiquidGlassConfig
+import com.example.domain.model.TasbihHapticStyle
+import com.example.domain.model.TasbihTapSound
 import com.example.domain.model.ThemePreference
 import com.example.domain.model.WaqtMinuteOffsets
 import kotlinx.coroutines.flow.Flow
@@ -68,6 +70,8 @@ data class UserSettingsSnapshot(
     val tasbihCurrent: Int = 0,
     val tasbihSessionTotal: Int = 0,
     val tasbihLifetimeTotal: Int = 0,
+    val tasbihHapticStyle: TasbihHapticStyle = TasbihHapticStyle.LIGHT,
+    val tasbihTapSound: TasbihTapSound = TasbihTapSound.IPHONE_TAP,
     val favoriteDuaIds: Set<String> = emptySet(),
     val prayerAlerts: PrayerAlertsSettings = PrayerAlertsSettings(),
     val homeUi: HomeUiCustomization = HomeUiCustomization(),
@@ -137,6 +141,8 @@ class UserPreferencesRepository(private val context: Context) {
         val TASBIH_CURRENT = intPreferencesKey("tasbih_current")
         val TASBIH_SESSION = intPreferencesKey("tasbih_session")
         val TASBIH_LIFETIME = intPreferencesKey("tasbih_lifetime")
+        val TASBIH_HAPTIC_STYLE = stringPreferencesKey("tasbih_haptic_style")
+        val TASBIH_TAP_SOUND = stringPreferencesKey("tasbih_tap_sound")
         val FAVORITE_DUA_IDS = stringSetPreferencesKey("favorite_dua_ids")
 
         val ALERT_NOTIFICATIONS_SUSPENDED = booleanPreferencesKey("alert_notifications_suspended")
@@ -225,6 +231,7 @@ class UserPreferencesRepository(private val context: Context) {
         val HOME_NAV_BAR_HIDE_MODE = intPreferencesKey("home_nav_bar_hide_mode")
         val PERMISSIONS_CONFIRMED = booleanPreferencesKey("permissions_confirmed")
         val SETTINGS_UPDATED_AT_MS = longPreferencesKey("settings_updated_at_ms")
+        val LAST_CLOUD_SYNCED_UID = stringPreferencesKey("last_cloud_synced_uid")
     }
 
     val settingsFlow: Flow<UserSettingsSnapshot> = context.dataStore.data.map { prefs ->
@@ -272,7 +279,7 @@ class UserPreferencesRepository(private val context: Context) {
             customIshaAngle = prefs[Keys.CUSTOM_ISHA_ANGLE] ?: 18.0,
             hijriDayOffset = prefs[Keys.HIJRI_OFFSET] ?: 0,
             sahriWarningMinutes = prefs[Keys.SAHRI_WARNING_MINS] ?: 0,
-            forbiddenBufferMinutes = prefs[Keys.FORBIDDEN_BUFFER_MINS] ?: 15,
+            forbiddenBufferMinutes = (prefs[Keys.FORBIDDEN_BUFFER_MINS] ?: 15).coerceIn(10, 23),
             waqtOffsets = WaqtMinuteOffsets(
                 fajr = prefs[Keys.OFFSET_FAJR] ?: 0,
                 sunrise = prefs[Keys.OFFSET_SUNRISE] ?: 0,
@@ -300,6 +307,8 @@ class UserPreferencesRepository(private val context: Context) {
             tasbihCurrent = prefs[Keys.TASBIH_CURRENT] ?: 0,
             tasbihSessionTotal = prefs[Keys.TASBIH_SESSION] ?: 0,
             tasbihLifetimeTotal = prefs[Keys.TASBIH_LIFETIME] ?: 0,
+            tasbihHapticStyle = TasbihHapticStyle.fromCode(prefs[Keys.TASBIH_HAPTIC_STYLE]),
+            tasbihTapSound = TasbihTapSound.fromCode(prefs[Keys.TASBIH_TAP_SOUND]),
             favoriteDuaIds = prefs[Keys.FAVORITE_DUA_IDS] ?: emptySet(),
             prayerAlerts = PrayerAlertsSettings(
                 notificationsSuspended = prefs[Keys.ALERT_NOTIFICATIONS_SUSPENDED] ?: false,
@@ -385,8 +394,8 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun updateLocation(location: CityLocation) {
-        editUserSettings { prefs ->
+    suspend fun updateLocation(location: CityLocation, stampAsUserEdit: Boolean = true) {
+        val applyBlock: (MutablePreferences) -> Unit = { prefs ->
             prefs[Keys.CITY_NAME] = location.cityName
             prefs[Keys.COUNTRY_NAME] = location.countryName
             prefs[Keys.CITY_NAME_BN] = location.cityNameBn
@@ -399,6 +408,11 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.ACCURACY_METERS] = location.accuracyMeters
             prefs[Keys.IS_GPS] = location.isGpsDetected
             prefs[Keys.TIMEZONE_ID] = location.timeZoneId
+        }
+        if (stampAsUserEdit) {
+            editUserSettings(applyBlock)
+        } else {
+            context.dataStore.edit(applyBlock)
         }
     }
 
@@ -441,7 +455,7 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun updateForbiddenBufferMinutes(minutes: Int) {
         editUserSettings { prefs ->
-            prefs[Keys.FORBIDDEN_BUFFER_MINS] = minutes.coerceIn(10, 20)
+            prefs[Keys.FORBIDDEN_BUFFER_MINS] = minutes.coerceIn(10, 23)
         }
     }
 
@@ -603,6 +617,18 @@ class UserPreferencesRepository(private val context: Context) {
         editUserSettings { prefs ->
             prefs[Keys.TASBIH_TARGET] = target
             prefs[Keys.TASBIH_CURRENT] = 0
+        }
+    }
+
+    suspend fun setTasbihHapticStyle(style: TasbihHapticStyle) {
+        editUserSettings { prefs ->
+            prefs[Keys.TASBIH_HAPTIC_STYLE] = style.code
+        }
+    }
+
+    suspend fun setTasbihTapSound(sound: TasbihTapSound) {
+        editUserSettings { prefs ->
+            prefs[Keys.TASBIH_TAP_SOUND] = sound.code
         }
     }
 
@@ -887,20 +913,34 @@ class UserPreferencesRepository(private val context: Context) {
         return now
     }
 
+    suspend fun getLastCloudSyncedUid(): String? {
+        return context.dataStore.data.first()[Keys.LAST_CLOUD_SYNCED_UID]
+    }
+
+    suspend fun setLastCloudSyncedUid(uid: String) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.LAST_CLOUD_SYNCED_UID] = uid
+        }
+    }
+
     /**
      * Applies a full settings JSON snapshot pulled from Cloud Firestore if it is newer than
-     * the local settings timestamp (or if this device has never modified local settings yet).
+     * the local settings timestamp (or if [forceApply] is true for an initial account restore).
      */
     suspend fun applyCloudSettingsJson(
         settingsJson: String,
-        cloudUpdatedAtMs: Long
+        cloudUpdatedAtMs: Long,
+        forceApply: Boolean = false
     ): Boolean {
         val currentLocal = settingsFlow.first()
-        if (cloudUpdatedAtMs <= 0L) return false
-        if (currentLocal.settingsUpdatedAtMs >= cloudUpdatedAtMs && currentLocal.settingsUpdatedAtMs > 0L) {
-            return false
+        if (!forceApply) {
+            if (cloudUpdatedAtMs <= 0L) return false
+            if (currentLocal.settingsUpdatedAtMs >= cloudUpdatedAtMs && currentLocal.settingsUpdatedAtMs > 0L) {
+                return false
+            }
         }
         val parsed = SettingsCloudSerializer.deserialize(settingsJson, currentLocal) ?: return false
+        val effectiveTimestampMs = if (cloudUpdatedAtMs > 0L) cloudUpdatedAtMs else System.currentTimeMillis()
 
         context.dataStore.edit { prefs ->
             prefs[Keys.APP_LANGUAGE] = parsed.appLanguage.code
@@ -959,6 +999,8 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.TASBIH_CURRENT] = parsed.tasbihCurrent
             prefs[Keys.TASBIH_SESSION] = parsed.tasbihSessionTotal
             prefs[Keys.TASBIH_LIFETIME] = maxOf(prefs[Keys.TASBIH_LIFETIME] ?: 0, parsed.tasbihLifetimeTotal)
+            prefs[Keys.TASBIH_HAPTIC_STYLE] = parsed.tasbihHapticStyle.code
+            prefs[Keys.TASBIH_TAP_SOUND] = parsed.tasbihTapSound.code
             prefs[Keys.FAVORITE_DUA_IDS] = parsed.favoriteDuaIds
 
             val a = parsed.prayerAlerts
@@ -998,7 +1040,7 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.AMAL_CUSTOM_LIST_JSON] = AmalDefinition.serializeList(parsed.amalsCatalog)
 
             writeHomeUiToPrefs(prefs, parsed.homeUi)
-            prefs[Keys.SETTINGS_UPDATED_AT_MS] = cloudUpdatedAtMs
+            prefs[Keys.SETTINGS_UPDATED_AT_MS] = effectiveTimestampMs
         }
         return true
     }

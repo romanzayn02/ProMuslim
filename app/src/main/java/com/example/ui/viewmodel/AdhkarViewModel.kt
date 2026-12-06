@@ -11,6 +11,8 @@ import com.example.domain.model.AsmaUlHusnaItem
 import com.example.domain.model.DhikrPreset
 import com.example.domain.model.DuaCategory
 import com.example.domain.model.DuaItem
+import com.example.domain.model.TasbihHapticStyle
+import com.example.domain.model.TasbihTapSound
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +29,8 @@ data class AdhkarUiState(
     val tasbihTarget: Int = 33,
     val tasbihSessionTotal: Int = 0,
     val tasbihLifetimeTotal: Int = 0,
+    val tasbihHapticStyle: TasbihHapticStyle = TasbihHapticStyle.LIGHT,
+    val tasbihTapSound: TasbihTapSound = TasbihTapSound.IPHONE_TAP,
     val selectedDuaCategory: DuaCategory = DuaCategory.ALL,
     val showFavoritesOnly: Boolean = false,
     val duaSearchQuery: String = "",
@@ -97,6 +101,8 @@ class AdhkarViewModel(
             tasbihTarget = settings.tasbihTarget,
             tasbihSessionTotal = settings.tasbihSessionTotal,
             tasbihLifetimeTotal = settings.tasbihLifetimeTotal,
+            tasbihHapticStyle = settings.tasbihHapticStyle,
+            tasbihTapSound = settings.tasbihTapSound,
             selectedDuaCategory = duaFilter.category,
             showFavoritesOnly = duaFilter.favoritesOnly,
             duaSearchQuery = duaFilter.query,
@@ -130,6 +136,14 @@ class AdhkarViewModel(
 
     fun selectTasbihTarget(target: Int) {
         viewModelScope.launch { prefs.setTasbihTarget(target) }
+    }
+
+    fun selectTasbihHapticStyle(style: TasbihHapticStyle) {
+        viewModelScope.launch { prefs.setTasbihHapticStyle(style) }
+    }
+
+    fun selectTasbihTapSound(sound: TasbihTapSound) {
+        viewModelScope.launch { prefs.setTasbihTapSound(sound) }
     }
 
     fun selectDuaCategory(category: DuaCategory) {

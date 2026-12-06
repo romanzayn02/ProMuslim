@@ -114,3 +114,39 @@ data class DhikrPreset(
     fun displayMeaning(lang: AppLanguage) =
         if (lang == AppLanguage.BANGLA) meaningBn else meaningEn
 }
+
+enum class TasbihHapticStyle(
+    val code: String,
+    val labelEn: String,
+    val labelBn: String
+) {
+    OFF("off", "Off", "বন্ধ"),
+    LIGHT("light", "Light", "হালকা"),
+    MEDIUM("medium", "Medium", "মাঝারি"),
+    STRONG("strong", "Strong", "তীব্র");
+
+    fun label(lang: AppLanguage): String = if (lang == AppLanguage.BANGLA) labelBn else labelEn
+
+    companion object {
+        fun fromCode(code: String?): TasbihHapticStyle =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: LIGHT
+    }
+}
+
+enum class TasbihTapSound(
+    val code: String,
+    val labelEn: String,
+    val labelBn: String
+) {
+    OFF("off", "Off", "নিঃশব্দ"),
+    IPHONE_TAP("iphone_tap", "iPhone Tap", "আইফোন ট্যাপ"),
+    WOOD_BEAD("wood_bead", "Wood Bead", "তাসবিহ দানা"),
+    SOFT_TICK("soft_tick", "Soft Tick", "মৃদু টিক");
+
+    fun label(lang: AppLanguage): String = if (lang == AppLanguage.BANGLA) labelBn else labelEn
+
+    companion object {
+        fun fromCode(code: String?): TasbihTapSound =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: IPHONE_TAP
+    }
+}

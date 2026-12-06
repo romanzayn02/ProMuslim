@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -84,10 +85,13 @@ class CloudSyncViewModel(
     private val _manualError = MutableStateFlow<String?>(null)
     private val _retryTrigger = MutableStateFlow(0)
     private val isApplyingRemote = AtomicBoolean(false)
+    private val suppressAutoPushUntilMs = AtomicLong(0L)
     private val hasReceivedInitialRemote = AtomicBoolean(false)
     private val latestRemoteSettingsUpdatedAtMs = AtomicLong(0L)
     private val pushMutex = Mutex()
     private var lastKnownLocalBookmarkKeys: Set<Pair<Int, Int>>? = null
+    private var lastKnownRemoteBookmarkKeys: Set<Pair<Int, Int>>? = null
+    private var lastSyncedLogDates: Set<String> = emptySet()
     private var lastPushedSettingsJson: String? = null
     private var autoObserveJob: Job? = null
     private var pushJob: Job? = null
@@ -104,8 +108,15 @@ class CloudSyncViewModel(
             }
                 .map<RemoteCloudBundle, CloudSyncStatus> { bundle ->
                     val firstReceive = hasReceivedInitialRemote.compareAndSet(false, true)
-                    applyRemoteStateToLocal(bundle)
+                    val isFirstConnectForAccountOnDevice = firstReceive &&
+                        prefs.getLastCloudSyncedUid() != currentUserId
+                    applyRemoteStateToLocal(
+                        bundle = bundle,
+                        isInitialSync = firstReceive,
+                        forceApplyRemoteSettings = isFirstConnectForAccountOnDevice
+                    )
                     if (firstReceive) {
+                        prefs.setLastCloudSyncedUid(currentUserId)
                         // After merging any newer cloud settings/data on first connect, push local state
                         pushLocalSnapshotToCloud(showSpinner = false)
                     }
@@ -197,9 +208,10 @@ class CloudSyncViewModel(
             }
                 .distinctUntilChanged()
                 .drop(1)
+                .filter { !isApplyingRemote.get() && System.currentTimeMillis() >= suppressAutoPushUntilMs.get() }
                 .debounce(1500L)
                 .collect {
-                    if (!isApplyingRemote.get()) {
+                    if (!isApplyingRemote.get() && System.currentTimeMillis() >= suppressAutoPushUntilMs.get()) {
                         pushLocalSnapshotToCloud(showSpinner = false)
                     }
                 }
@@ -269,10 +281,11 @@ class CloudSyncViewModel(
                     val prayersByDate = localRepository.observeAllCompletedPrayersByDate().first()
                     val amalsByDate = localRepository.observeAllCompletedAmalsByDate().first()
                     val excusesByDate = localRepository.observeAllExcuseDays().first().associateBy { it.dateIso }
-                    val allDates = (prayersByDate.keys + amalsByDate.keys + excusesByDate.keys)
+                    val allDates = (prayersByDate.keys + amalsByDate.keys + excusesByDate.keys + lastSyncedLogDates)
                         .filter { DATE_ISO_REGEX.matches(it) }
                         .sorted()
                         .takeLast(365)
+                    lastSyncedLogDates = allDates.toSet()
                     for (dateIso in allDates) {
                         val excuse = excusesByDate[dateIso]
                         cloudRepository.syncDailyLog(
@@ -332,7 +345,11 @@ class CloudSyncViewModel(
         pushJob = job
     }
 
-    private suspend fun applyRemoteStateToLocal(bundle: RemoteCloudBundle) {
+    private suspend fun applyRemoteStateToLocal(
+        bundle: RemoteCloudBundle,
+        isInitialSync: Boolean,
+        forceApplyRemoteSettings: Boolean = false
+    ) {
         isApplyingRemote.set(true)
         try {
             val remoteSettings = bundle.appSettings
@@ -342,7 +359,8 @@ class CloudSyncViewModel(
                 )
                 val applied = prefs.applyCloudSettingsJson(
                     settingsJson = remoteSettings.settingsJson,
-                    cloudUpdatedAtMs = remoteSettings.clientUpdatedAtMs
+                    cloudUpdatedAtMs = remoteSettings.clientUpdatedAtMs,
+                    forceApply = forceApplyRemoteSettings
                 )
                 if (applied) {
                     lastPushedSettingsJson = remoteSettings.settingsJson
@@ -354,8 +372,10 @@ class CloudSyncViewModel(
                 prefs.mergeTasbihLifetimeTotal(profile.tasbihLifetimeTotal.toInt())
             }
 
+            val remoteLogDates = mutableSetOf<String>()
             for (log in bundle.logs) {
                 if (log.dateIso.length == 10) {
+                    remoteLogDates.add(log.dateIso)
                     localRepository.mergeRemoteDailyLog(
                         dateIso = log.dateIso,
                         completedPrayerIds = log.completedPrayers.toSet(),
@@ -365,21 +385,40 @@ class CloudSyncViewModel(
                     )
                 }
             }
+            if (remoteLogDates.isNotEmpty()) {
+                lastSyncedLogDates = lastSyncedLogDates + remoteLogDates
+            }
 
-            val mergedKeys = mutableSetOf<Pair<Int, Int>>()
+            val remoteKeys = mutableSetOf<Pair<Int, Int>>()
+            val uncachedSurahsToFetch = mutableSetOf<Int>()
             for (bm in bundle.bookmarks) {
                 val surah = bm.surahNumber.toInt()
                 val ayah = bm.ayahNumber.toInt()
                 if (surah in 1..114 && ayah in 1..286) {
-                    localRepository.applyRemoteBookmark(surah, ayah)
-                    mergedKeys.add(surah to ayah)
+                    val updatedLocally = localRepository.applyRemoteBookmark(surah, ayah)
+                    if (!updatedLocally) {
+                        uncachedSurahsToFetch.add(surah)
+                    }
+                    remoteKeys.add(surah to ayah)
                 }
             }
+            for (surahToFetch in uncachedSurahsToFetch) {
+                localRepository.fetchAndCacheSurahIfNeeded(surahToFetch, forceRefresh = false)
+            }
+            val previousRemoteKeys = lastKnownRemoteBookmarkKeys
+            if (!isInitialSync && previousRemoteKeys != null) {
+                val remotelyRemoved = previousRemoteKeys - remoteKeys
+                for ((surah, ayah) in remotelyRemoved) {
+                    localRepository.removeRemoteBookmark(surah, ayah)
+                }
+            }
+            lastKnownRemoteBookmarkKeys = remoteKeys
             val currentLocal = localRepository.observeBookmarkedAyahs().first()
                 .map { it.surahNumber to it.ayahNumberInSurah }
                 .toSet()
-            lastKnownLocalBookmarkKeys = currentLocal + mergedKeys
+            lastKnownLocalBookmarkKeys = currentLocal
         } finally {
+            suppressAutoPushUntilMs.set(System.currentTimeMillis() + 600L)
             isApplyingRemote.set(false)
         }
     }

@@ -26,13 +26,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.VolumeOff
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -63,12 +68,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.audio.TasbihFeedbackEngine
 import com.example.domain.localization.AppStrings
 import com.example.domain.model.AsmaUlHusnaItem
 import com.example.domain.model.DesignStyle
 import com.example.domain.model.DhikrPreset
 import com.example.domain.model.DuaCategory
 import com.example.domain.model.DuaItem
+import com.example.domain.model.TasbihHapticStyle
+import com.example.domain.model.TasbihTapSound
 import com.example.ui.components.EightPointedStarBadge
 import com.example.ui.theme.AdaptiveDesignSurface
 import com.example.ui.theme.AdaptiveSearchField
@@ -91,6 +99,8 @@ fun AdhkarTasbihScreen(
     onResetTasbih: () -> Unit,
     onSelectPreset: (DhikrPreset) -> Unit,
     onSelectTarget: (Int) -> Unit,
+    onSelectHapticStyle: (TasbihHapticStyle) -> Unit = {},
+    onSelectTapSound: (TasbihTapSound) -> Unit = {},
     onSelectDuaCategory: (DuaCategory) -> Unit,
     onToggleFavoritesOnly: () -> Unit,
     onDuaSearchChange: (String) -> Unit,
@@ -139,7 +149,9 @@ fun AdhkarTasbihScreen(
                     onTapTasbih = onTapTasbih,
                     onResetTasbih = onResetTasbih,
                     onSelectPreset = onSelectPreset,
-                    onSelectTarget = onSelectTarget
+                    onSelectTarget = onSelectTarget,
+                    onSelectHapticStyle = onSelectHapticStyle,
+                    onSelectTapSound = onSelectTapSound
                 )
 
                 1 -> HisnulMuslimDuasSection(
@@ -166,14 +178,20 @@ private fun DigitalTasbihSection(
     onTapTasbih: () -> Unit,
     onResetTasbih: () -> Unit,
     onSelectPreset: (DhikrPreset) -> Unit,
-    onSelectTarget: (Int) -> Unit
+    onSelectTarget: (Int) -> Unit,
+    onSelectHapticStyle: (TasbihHapticStyle) -> Unit,
+    onSelectTapSound: (TasbihTapSound) -> Unit
 ) {
+    val context = LocalContext.current
     val lang = LocalAppLanguage.current
     val useBnDigits = LocalUseBanglaDigits.current
     val style = LocalDesignStyle.current
     val isDark = LocalIsDarkTheme.current
     val isLiquidGlass = style == DesignStyle.LIQUID_GLASS
-    val haptics = LocalHapticFeedback.current
+    val feedbackEngine = remember(context) { TasbihFeedbackEngine(context) }
+    DisposableEffect(feedbackEngine) {
+        onDispose { feedbackEngine.release() }
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
@@ -281,11 +299,11 @@ private fun DigitalTasbihSection(
                         onClick = {
                             val willCompleteCycle = state.tasbihTarget > 0 &&
                                 state.tasbihCurrentCount + 1 == state.tasbihTarget
-                            if (willCompleteCycle) {
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            } else {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            }
+                            feedbackEngine.playTapFeedback(
+                                hapticStyle = state.tasbihHapticStyle,
+                                tapSound = state.tasbihTapSound,
+                                isCycleComplete = willCompleteCycle
+                            )
                             onTapTasbih()
                         }
                     )
@@ -405,6 +423,109 @@ private fun DigitalTasbihSection(
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.testTag("tasbih_target_chip_$targetVal")
                     )
+                }
+            }
+        }
+
+        item {
+            AdaptiveDesignSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                tone = SurfaceTone.BASE
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Vibration,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = AppStrings.tr(lang, "হ্যাপটিক ফিডব্যাক", "Haptic Feedback"),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(TasbihHapticStyle.entries, key = { it.code }) { option ->
+                                FilterChip(
+                                    selected = state.tasbihHapticStyle == option,
+                                    onClick = {
+                                        feedbackEngine.previewHaptic(option)
+                                        onSelectHapticStyle(option)
+                                    },
+                                    label = {
+                                        Text(
+                                            text = option.label(lang),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(50),
+                                    modifier = Modifier.testTag("tasbih_haptic_${option.code}")
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (state.tasbihTapSound == TasbihTapSound.OFF) {
+                                    Icons.AutoMirrored.Outlined.VolumeOff
+                                } else {
+                                    Icons.AutoMirrored.Outlined.VolumeUp
+                                },
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = AppStrings.tr(lang, "ট্যাপ সাউন্ড", "Tap Sound"),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(TasbihTapSound.entries, key = { it.code }) { option ->
+                                FilterChip(
+                                    selected = state.tasbihTapSound == option,
+                                    onClick = {
+                                        feedbackEngine.previewSound(option)
+                                        onSelectTapSound(option)
+                                    },
+                                    label = {
+                                        Text(
+                                            text = option.label(lang),
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(50),
+                                    modifier = Modifier.testTag("tasbih_sound_${option.code}")
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

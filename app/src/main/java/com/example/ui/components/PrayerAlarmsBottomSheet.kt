@@ -240,7 +240,8 @@ fun PrayerAlarmsBottomSheet(
         },
         sheetState = sheetState,
         dragHandle = { AdaptiveSheetDragHandle() },
-        containerColor = adaptiveSheetContainerColor()
+        containerColor = adaptiveSheetContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         LazyColumn(
             modifier = Modifier
@@ -697,7 +698,8 @@ fun PrayerAlarmsBottomSheet(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                                contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -931,6 +933,7 @@ fun PrayerAlarmsBottomSheet(
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
+                                contentColor = MaterialTheme.colorScheme.onErrorContainer,
                                 border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
                             ) {
                                 Column(

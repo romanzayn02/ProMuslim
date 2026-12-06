@@ -422,6 +422,7 @@ class PrayerViewModel(
     init {
         viewModelScope.launch {
             var lastScheduleRefresh = System.currentTimeMillis()
+            var suspensionClearJob: Job? = null
             while (isActive) {
                 val now = System.currentTimeMillis()
                 _nowMillis.value = now
@@ -438,9 +439,10 @@ class PrayerViewModel(
                 val currentAlerts = settingsState.value.prayerAlerts
                 if (currentAlerts.notificationsSuspended &&
                     currentAlerts.suspendedUntilEpochMs > 0L &&
-                    now >= currentAlerts.suspendedUntilEpochMs
+                    now >= currentAlerts.suspendedUntilEpochMs &&
+                    suspensionClearJob?.isActive != true
                 ) {
-                    viewModelScope.launch {
+                    suspensionClearJob = viewModelScope.launch {
                         if (prefs.clearExpiredSuspensionIfNeeded(now)) {
                             PrayerWidgetProvider.refreshAllWidgets(appContext)
                         }
@@ -924,7 +926,7 @@ class PrayerViewModel(
             prefs.setPermissionsConfirmed(true)
             refreshAlertScheduleNow()
             if (!settingsState.value.location.isGpsDetected) {
-                detectGpsLocation()
+                detectGpsLocationInternal(isAutoStartup = true)
             }
         }
     }
@@ -940,12 +942,16 @@ class PrayerViewModel(
         if (locationEnabled && wasOffOrPrompted && autoRetryGpsIfReEnabled) {
             _shouldPromptEnableLocation.value = false
             if (com.example.data.permissions.AppPermissionsHelper.hasLocationPermission(appContext)) {
-                detectGpsLocation()
+                detectGpsLocationInternal(isAutoStartup = true)
             }
         }
     }
 
     fun detectGpsLocation() {
+        detectGpsLocationInternal(isAutoStartup = false)
+    }
+
+    private fun detectGpsLocationInternal(isAutoStartup: Boolean) {
         viewModelScope.launch {
             _isDetectingGps.value = true
             _locationMessage.value = null
@@ -967,7 +973,7 @@ class PrayerViewModel(
 
             locationHelper.detectCoarseCityLocation()
                 .onSuccess { detected ->
-                    prefs.updateLocation(detected)
+                    prefs.updateLocation(detected, stampAsUserEdit = !isAutoStartup)
                     _shouldPromptEnableLocation.value = false
                     _isDeviceLocationOff.value = false
                     val accNote = if (detected.accuracyMeters > 0f) {

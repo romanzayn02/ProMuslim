@@ -643,6 +643,7 @@ fun AppPermissionsGateScreen(
                 // Sticky Bottom Confirmation Dock (Unskippable — disabled until all required permissions are granted)
                 Surface(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
                     tonalElevation = 6.dp,
                     shadowElevation = 10.dp,
                     modifier = Modifier.fillMaxWidth()

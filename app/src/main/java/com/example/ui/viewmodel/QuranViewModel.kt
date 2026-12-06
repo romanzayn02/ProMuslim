@@ -15,6 +15,7 @@ import com.example.domain.model.AyahItem
 import com.example.domain.model.LastReadProgress
 import com.example.domain.model.SurahSummary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +60,7 @@ class QuranViewModel(
     private val _targetAyahNumber = MutableStateFlow(1)
     private val _isFetchingRemote = MutableStateFlow(false)
     private val _hasRemoteError = MutableStateFlow(false)
+    private var fetchSurahJob: Job? = null
 
     private val activeAyahsFlow = _activeSurahNumber.flatMapLatest { surahNum ->
         if (surahNum == null) flowOf(emptyList()) else repository.observeAyahsForSurah(surahNum)
@@ -181,20 +183,26 @@ class QuranViewModel(
     }
 
     private fun loadSurahRemoteIfNeeded(surahNumber: Int, forceRefresh: Boolean) {
-        viewModelScope.launch {
+        fetchSurahJob?.cancel()
+        fetchSurahJob = viewModelScope.launch {
             _isFetchingRemote.value = true
             _hasRemoteError.value = false
-            repository.fetchAndCacheSurahIfNeeded(surahNumber, forceRefresh)
-                .onFailure {
+            val result = repository.fetchAndCacheSurahIfNeeded(surahNumber, forceRefresh)
+            if (_activeSurahNumber.value == surahNumber) {
+                if (result.isFailure) {
                     _hasRemoteError.value = true
                 }
-            _isFetchingRemote.value = false
+                _isFetchingRemote.value = false
+            }
         }
     }
 
     fun closeSurahReader() {
+        fetchSurahJob?.cancel()
+        fetchSurahJob = null
         _activeSurahNumber.value = null
         _targetAyahNumber.value = 1
+        _isFetchingRemote.value = false
         _hasRemoteError.value = false
     }
 

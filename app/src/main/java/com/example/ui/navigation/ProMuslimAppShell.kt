@@ -892,6 +892,8 @@ private fun TabPageSlot(
                 onResetTasbih = adhkarViewModel::resetTasbih,
                 onSelectPreset = adhkarViewModel::selectPreset,
                 onSelectTarget = adhkarViewModel::selectTasbihTarget,
+                onSelectHapticStyle = adhkarViewModel::selectTasbihHapticStyle,
+                onSelectTapSound = adhkarViewModel::selectTasbihTapSound,
                 onSelectDuaCategory = adhkarViewModel::selectDuaCategory,
                 onToggleFavoritesOnly = adhkarViewModel::toggleShowFavoritesOnly,
                 onDuaSearchChange = adhkarViewModel::onDuaSearchChange,

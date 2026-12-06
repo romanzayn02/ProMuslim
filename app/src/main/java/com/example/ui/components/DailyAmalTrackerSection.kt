@@ -437,7 +437,8 @@ fun DailyAmalTrackerBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = { AdaptiveSheetDragHandle() },
-        containerColor = adaptiveSheetContainerColor()
+        containerColor = adaptiveSheetContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         DailyAmalTrackerContent(
             summary = summary,

@@ -205,6 +205,30 @@ test("Owner can create, update, list, and delete DailyIbadahLog; invalid payload
       })
   );
 
+  // Reject non-string or oversized items beyond index [0]
+  await assertFails(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("dailyLogs")
+      .doc(dateIso)
+      .update({
+        completedPrayers: ["fajr", 12345],
+        updatedAt: new Date(Date.now() - 1000),
+      })
+  );
+  await assertFails(
+    aliceDb
+      .collection("users")
+      .doc(ALICE_UID)
+      .collection("dailyLogs")
+      .doc(dateIso)
+      .update({
+        completedAmals: ["morning_adhkar", "x".repeat(65)],
+        updatedAt: new Date(Date.now() - 1000),
+      })
+  );
+
   // Reject cross-user list/read/write by Bob
   await assertFails(
     bobDb.collection("users").doc(ALICE_UID).collection("dailyLogs").get()

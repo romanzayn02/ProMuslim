@@ -101,7 +101,8 @@ fun LocationPickerBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = { com.example.ui.theme.AdaptiveSheetDragHandle() },
-        containerColor = adaptiveSheetContainerColor()
+        containerColor = adaptiveSheetContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         Column(
             modifier = Modifier

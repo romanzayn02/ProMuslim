@@ -27,6 +27,40 @@ abstract class ProMuslimDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: ProMuslimDatabase? = null
 
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                fun hasColumn(table: String, column: String): Boolean {
+                    db.query("PRAGMA table_info(`$table`)").use { cursor ->
+                        val nameIdx = cursor.getColumnIndex("name")
+                        while (cursor.moveToNext()) {
+                            if (nameIdx >= 0 && cursor.getString(nameIdx) == column) return true
+                        }
+                    }
+                    return false
+                }
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `prayer_completions` (
+                        `dateIso` TEXT NOT NULL,
+                        `prayerId` TEXT NOT NULL,
+                        `isCompleted` INTEGER NOT NULL,
+                        PRIMARY KEY(`dateIso`, `prayerId`)
+                    )
+                    """.trimIndent()
+                )
+                if (!hasColumn("surahs", "banglaName")) {
+                    db.execSQL("ALTER TABLE `surahs` ADD COLUMN `banglaName` TEXT NOT NULL DEFAULT ''")
+                }
+                if (!hasColumn("surahs", "banglaMeaning")) {
+                    db.execSQL("ALTER TABLE `surahs` ADD COLUMN `banglaMeaning` TEXT NOT NULL DEFAULT ''")
+                }
+                if (!hasColumn("ayahs", "translationBn")) {
+                    db.execSQL("ALTER TABLE `ayahs` ADD COLUMN `translationBn` TEXT NOT NULL DEFAULT ''")
+                }
+            }
+        }
+
         private val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
@@ -59,7 +93,7 @@ abstract class ProMuslimDatabase : RoomDatabase() {
                     ProMuslimDatabase::class.java,
                     "pro_muslim_local.db"
                 )
-                    .addMigrations(MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

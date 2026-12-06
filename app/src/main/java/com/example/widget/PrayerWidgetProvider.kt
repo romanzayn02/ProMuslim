@@ -12,7 +12,6 @@ import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
-import com.example.data.alarm.PrayerAlertPlaybackService
 import com.example.data.alarm.PrayerAlertScheduler
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.local.UserSettingsSnapshot
@@ -64,64 +63,6 @@ class PrayerWidgetProvider : AppWidgetProvider() {
         cancelScheduledWidgetRefresh(context.applicationContext)
     }
 
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        when (intent.action) {
-            ACTION_TOGGLE_SUSPEND -> {
-                val appCtx = context.applicationContext
-                val pendingResult = goAsync()
-                val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-                scope.launch {
-                    try {
-                        val repo = UserPreferencesRepository(appCtx)
-                        val now = System.currentTimeMillis()
-                        repo.clearExpiredSuspensionIfNeeded(now)
-                        val current = repo.settingsFlow.first()
-                        val currentlySuspended = current.prayerAlerts.isEffectivelySuspended(now)
-                        val nextSuspended = !currentlySuspended
-
-                        repo.setNotificationsSuspended(
-                            suspended = nextSuspended,
-                            untilEpochMs = 0L
-                        )
-                        if (nextSuspended) {
-                            PrayerAlertPlaybackService.stopActiveAlert(
-                                context = appCtx,
-                                dismissNotification = true
-                            )
-                        }
-                        val updated = repo.settingsFlow.first()
-                        PrayerAlertScheduler(appCtx).scheduleAllFromSettings(updated, nowMillis = now)
-                        refreshAllWidgets(appCtx, preloadedSettings = updated)
-                    } finally {
-                        pendingResult.finish()
-                        scope.cancel()
-                    }
-                }
-            }
-
-            ACTION_WIDGET_REFRESH -> {
-                val appCtx = context.applicationContext
-                val pendingResult = goAsync()
-                val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-                scope.launch {
-                    try {
-                        val repo = UserPreferencesRepository(appCtx)
-                        val cleared = repo.clearExpiredSuspensionIfNeeded()
-                        val updated = repo.settingsFlow.first()
-                        if (cleared) {
-                            PrayerAlertScheduler(appCtx).scheduleAllFromSettings(updated)
-                        }
-                        refreshAllWidgets(appCtx, preloadedSettings = updated)
-                    } finally {
-                        pendingResult.finish()
-                        scope.cancel()
-                    }
-                }
-            }
-        }
-    }
-
     companion object {
         const val ACTION_TOGGLE_SUSPEND = "com.example.widget.ACTION_TOGGLE_SUSPEND"
         const val ACTION_WIDGET_REFRESH = "com.example.widget.ACTION_WIDGET_REFRESH"
@@ -135,7 +76,7 @@ class PrayerWidgetProvider : AppWidgetProvider() {
             val ids = manager.getAppWidgetIds(ComponentName(appCtx, PrayerWidgetProvider::class.java))
             if (ids.isEmpty()) return
 
-            val intent = Intent(appCtx, PrayerWidgetProvider::class.java).apply {
+            val intent = Intent(appCtx, PrayerWidgetActionReceiver::class.java).apply {
                 action = ACTION_WIDGET_REFRESH
             }
             appCtx.sendBroadcast(intent)
@@ -371,7 +312,7 @@ class PrayerWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_prayer_info_container, openAppPendingIntent)
 
             // Tap mute pill -> Instant 1-tap toggle without launching app
-            val toggleIntent = Intent(context, PrayerWidgetProvider::class.java).apply {
+            val toggleIntent = Intent(context, PrayerWidgetActionReceiver::class.java).apply {
                 action = ACTION_TOGGLE_SUSPEND
             }
             val togglePendingIntent = PendingIntent.getBroadcast(
@@ -387,7 +328,7 @@ class PrayerWidgetProvider : AppWidgetProvider() {
 
         private fun scheduleNextWidgetRefresh(context: Context, triggerAtMillis: Long) {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-            val intent = Intent(context, PrayerWidgetProvider::class.java).apply {
+            val intent = Intent(context, PrayerWidgetActionReceiver::class.java).apply {
                 action = ACTION_WIDGET_REFRESH
             }
             val pendingIntent = PendingIntent.getBroadcast(
@@ -407,7 +348,7 @@ class PrayerWidgetProvider : AppWidgetProvider() {
 
         private fun cancelScheduledWidgetRefresh(context: Context) {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-            val intent = Intent(context, PrayerWidgetProvider::class.java).apply {
+            val intent = Intent(context, PrayerWidgetActionReceiver::class.java).apply {
                 action = ACTION_WIDGET_REFRESH
             }
             val pendingIntent = PendingIntent.getBroadcast(

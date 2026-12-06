@@ -125,6 +125,19 @@ class PrayerAlertPlaybackService : Service() {
         } else {
             cached?.prayerAlerts?.vibrateOnAlert ?: true
         }
+        val initialSoundOption = intent?.getStringExtra(EXTRA_SOUND_OPTION_CODE)
+            ?.let { PrayerAlertSoundOption.fromCode(it) }
+            ?: cached?.prayerAlerts?.soundOption
+        val initialRespectSilent = if (intent?.hasExtra(EXTRA_RESPECT_SILENT) == true) {
+            intent.getBooleanExtra(EXTRA_RESPECT_SILENT, true)
+        } else {
+            cached?.prayerAlerts?.respectSilentMode
+        }
+        val initialUseAlarmStream = if (intent?.hasExtra(EXTRA_USE_ALARM_STREAM) == true) {
+            intent.getBooleanExtra(EXTRA_USE_ALARM_STREAM, false)
+        } else {
+            cached?.prayerAlerts?.useAlarmAudioStream
+        }
 
         // CRITICAL: Always call startForeground() synchronously FIRST with the silent playback carrier
         // so Android 12-16 never throws ForegroundServiceDidNotStartInTimeException AND the actual
@@ -147,7 +160,10 @@ class PrayerAlertPlaybackService : Service() {
                     lang = initialLang,
                     useBnDigits = initialUseBnDigits,
                     wakeScreen = initialWakeScreenPref && !forceFullScreenPreview,
-                    vibrate = initialVibratePref
+                    vibrate = initialVibratePref,
+                    soundOptionHint = initialSoundOption,
+                    respectSilentHint = initialRespectSilent,
+                    useAlarmStreamHint = initialUseAlarmStream
                 )
             }
             stopSelf()
@@ -1139,6 +1155,9 @@ class PrayerAlertPlaybackService : Service() {
                 putExtra(EXTRA_USE_BN_DIGITS, resolvedUseBnDigits)
                 putExtra(EXTRA_WAKE_SCREEN, resolvedWakeScreen)
                 putExtra(EXTRA_VIBRATE, resolvedVibrate)
+                if (soundOptionHint != null) putExtra(EXTRA_SOUND_OPTION_CODE, soundOptionHint.code)
+                if (respectSilentHint != null) putExtra(EXTRA_RESPECT_SILENT, respectSilentHint)
+                if (useAlarmStreamHint != null) putExtra(EXTRA_USE_ALARM_STREAM, useAlarmStreamHint)
                 if (alertToken > 0L) putExtra(EXTRA_ALERT_TOKEN, alertToken)
                 putExtra(EXTRA_NOTIFICATION_ALREADY_POSTED, notificationAlreadyPosted)
             }

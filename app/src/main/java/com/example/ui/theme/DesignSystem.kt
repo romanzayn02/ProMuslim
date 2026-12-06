@@ -128,7 +128,8 @@ fun AtmosphereBackdrop(
     val ambientBackdropState = rememberLiquidGlassBackdropState(withPreBlurredLayer = true)
 
     CompositionLocalProvider(
-        LocalLiquidGlassAmbientBackdrop provides if (isLiquidGlass) ambientBackdropState else null
+        LocalLiquidGlassAmbientBackdrop provides if (isLiquidGlass) ambientBackdropState else null,
+        LocalContentColor provides MaterialTheme.colorScheme.onBackground
     ) {
         Box(
             modifier = modifier
@@ -293,6 +294,14 @@ fun AdaptiveDesignSurface(
         1f
     }
 
+    val resolvedContentColor = when (tone) {
+        SurfaceTone.BASE, SurfaceTone.ELEVATED, SurfaceTone.SUBTLE -> cs.onSurface
+        SurfaceTone.PRIMARY_CONTAINER -> cs.onPrimaryContainer
+        SurfaceTone.SECONDARY_CONTAINER -> cs.onSecondaryContainer
+        SurfaceTone.TERTIARY_CONTAINER -> cs.onTertiaryContainer
+        SurfaceTone.ERROR_CONTAINER -> cs.onErrorContainer
+    }
+
     val renderTrueGlass = style == DesignStyle.LIQUID_GLASS && (isFloatingChrome || useLiveContentBackdrop)
 
     if (renderTrueGlass) {
@@ -305,14 +314,6 @@ fun AdaptiveDesignSurface(
             SurfaceTone.SECONDARY_CONTAINER -> cs.secondaryContainer.copy(alpha = if (isDark) 0.56f else 0.66f)
             SurfaceTone.TERTIARY_CONTAINER -> cs.tertiaryContainer.copy(alpha = if (isDark) 0.56f else 0.66f)
             SurfaceTone.ERROR_CONTAINER -> cs.errorContainer.copy(alpha = if (isDark) 0.58f else 0.66f)
-        }
-
-        val resolvedContentColor = when (tone) {
-            SurfaceTone.BASE, SurfaceTone.ELEVATED, SurfaceTone.SUBTLE -> cs.onSurface
-            SurfaceTone.PRIMARY_CONTAINER -> cs.onPrimaryContainer
-            SurfaceTone.SECONDARY_CONTAINER -> cs.onSecondaryContainer
-            SurfaceTone.TERTIARY_CONTAINER -> cs.onTertiaryContainer
-            SurfaceTone.ERROR_CONTAINER -> cs.onErrorContainer
         }
 
         val scaleMod = if (onClick != null) Modifier.scale(pressScale) else Modifier
@@ -385,6 +386,7 @@ fun AdaptiveDesignSurface(
                 modifier = modifier.scale(pressScale),
                 shape = shape,
                 color = containerColor,
+                contentColor = resolvedContentColor,
                 border = border,
                 interactionSource = interactionSource
             ) {
@@ -395,6 +397,7 @@ fun AdaptiveDesignSurface(
                 modifier = modifier,
                 shape = shape,
                 color = containerColor,
+                contentColor = resolvedContentColor,
                 border = border
             ) {
                 Box(content = content)

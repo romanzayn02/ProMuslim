@@ -649,7 +649,11 @@ private fun SingleLineDashboardTopBar(
                     Text(
                         text = datePillText,
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold).tabular(),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = if (!schedule.isViewingToday || schedule.hijriComponents.isRamadan) {
+                            MaterialTheme.colorScheme.onSecondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                         maxLines = 1,
                         softWrap = false
                     )

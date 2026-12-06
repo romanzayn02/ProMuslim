@@ -96,6 +96,7 @@ class PrayerAlertActivity : ComponentActivity() {
     private var fallbackOffsetMinsState by mutableIntStateOf(0)
     private var fallbackIsTestState by mutableStateOf(false)
     private var isPreviewIntentState by mutableStateOf(false)
+    private var awaitingKeyguardDismiss by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         configureLockScreenWakeFlags()
@@ -114,13 +115,14 @@ class PrayerAlertActivity : ComponentActivity() {
             var sawActivePayload by remember { mutableStateOf(false) }
 
             // Auto-close gently once the service clears the active alert payload (after single-shot playback)
-            LaunchedEffect(activePayload) {
+            LaunchedEffect(activePayload, awaitingKeyguardDismiss) {
+                if (awaitingKeyguardDismiss) return@LaunchedEffect
                 if (activePayload != null) {
                     sawActivePayload = true
                 } else {
                     val waitMs = if (sawActivePayload) 800L else 5_500L
                     delay(waitMs)
-                    if (PrayerAlertPlaybackService.activeAlert.value == null) {
+                    if (!awaitingKeyguardDismiss && PrayerAlertPlaybackService.activeAlert.value == null) {
                         finish()
                     }
                 }
@@ -161,10 +163,11 @@ class PrayerAlertActivity : ComponentActivity() {
                                 notificationId = resolvedNotifId
                             )
                             if (!isPreviewIntentState) {
-                                openMainDashboard()
+                                openMainDashboardAndFinish()
+                            } else {
+                                finish()
                             }
-                            finish()
-                    }
+                        }
                 )
             }
         }
@@ -219,22 +222,36 @@ class PrayerAlertActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
-    private fun openMainDashboard() {
+    private fun openMainDashboardAndFinish() {
         val launchIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
             if (km?.isKeyguardLocked == true) {
+                awaitingKeyguardDismiss = true
                 km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
                     override fun onDismissSucceeded() {
+                        awaitingKeyguardDismiss = false
                         startActivity(launchIntent)
+                        finish()
+                    }
+
+                    override fun onDismissCancelled() {
+                        awaitingKeyguardDismiss = false
+                        finish()
+                    }
+
+                    override fun onDismissError() {
+                        awaitingKeyguardDismiss = false
+                        finish()
                     }
                 })
                 return
             }
         }
         startActivity(launchIntent)
+        finish()
     }
 }
 

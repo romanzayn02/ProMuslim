@@ -34,7 +34,7 @@ interface ProMuslimDao {
     @Query(
         "UPDATE ayahs SET isBookmarked = :bookmarked WHERE surahNumber = :surahNumber AND ayahNumberInSurah = :ayahNumber"
     )
-    suspend fun setAyahBookmarked(surahNumber: Int, ayahNumber: Int, bookmarked: Boolean)
+    suspend fun setAyahBookmarked(surahNumber: Int, ayahNumber: Int, bookmarked: Boolean): Int
 
     @Query("SELECT * FROM ayahs WHERE isBookmarked = 1 ORDER BY surahNumber ASC, ayahNumberInSurah ASC")
     fun observeBookmarkedAyahs(): Flow<List<AyahEntity>>
@@ -91,6 +91,49 @@ interface ProMuslimDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertExcuseDay(entity: DailyExcuseDayEntity)
+
+    @Query("UPDATE prayer_completions SET isCompleted = 0 WHERE dateIso = :dateIso AND isCompleted = 1")
+    suspend fun clearCompletedPrayersForDate(dateIso: String)
+
+    @Query("UPDATE amal_completions SET isCompleted = 0 WHERE dateIso = :dateIso AND isCompleted = 1")
+    suspend fun clearCompletedAmalsForDate(dateIso: String)
+
+    @Transaction
+    suspend fun reconcileDailyLogFromRemote(
+        dateIso: String,
+        completedPrayerIds: Set<String>,
+        completedAmalIds: Set<String>,
+        isExcused: Boolean,
+        isRamadanDay: Boolean
+    ) {
+        clearCompletedPrayersForDate(dateIso)
+        for (prayerId in completedPrayerIds) {
+            upsertPrayerCompletion(
+                PrayerCompletionEntity(
+                    dateIso = dateIso,
+                    prayerId = prayerId,
+                    isCompleted = true
+                )
+            )
+        }
+        clearCompletedAmalsForDate(dateIso)
+        for (amalId in completedAmalIds) {
+            upsertAmalCompletion(
+                DailyAmalCompletionEntity(
+                    dateIso = dateIso,
+                    amalId = amalId,
+                    isCompleted = true
+                )
+            )
+        }
+        upsertExcuseDay(
+            DailyExcuseDayEntity(
+                dateIso = dateIso,
+                isExcused = isExcused,
+                isRamadanDay = isRamadanDay
+            )
+        )
+    }
 }
 
 data class BookmarkedKey(

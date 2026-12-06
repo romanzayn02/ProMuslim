@@ -82,7 +82,8 @@ fun HomeCustomizerBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = { AdaptiveSheetDragHandle() },
-        containerColor = adaptiveSheetContainerColor()
+        containerColor = adaptiveSheetContainerColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         LazyColumn(
             modifier = Modifier
