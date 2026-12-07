@@ -37,6 +37,7 @@ import com.example.domain.model.TasbihHapticStyle
 import com.example.domain.model.TasbihTapSound
 import com.example.domain.model.ThemePreference
 import com.example.domain.model.WaqtMinuteOffsets
+import com.example.domain.model.WidgetBackgroundStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -46,7 +47,7 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 data class UserSettingsSnapshot(
     val appLanguage: AppLanguage = AppLanguage.BANGLA,
     val useBanglaDigits: Boolean = true,
-    val location: CityLocation = BangladeshDistrictsCatalog.bangladesh64Districts.first(),
+    val location: CityLocation = BangladeshDistrictsCatalog.defaultLocation,
     val calculationMethod: CalculationMethod = CalculationMethod.KARACHI,
     val asrMadhab: AsrMadhab = AsrMadhab.HANAFI,
     val highLatitudeRule: HighLatitudeRule = HighLatitudeRule.ANGLE_BASED,
@@ -59,6 +60,7 @@ data class UserSettingsSnapshot(
     val use24HourFormat: Boolean = false,
     val themePreference: ThemePreference = ThemePreference.SYSTEM,
     val designStyle: DesignStyle = DesignStyle.M3_EXPRESSIVE,
+    val widgetBackgroundStyle: WidgetBackgroundStyle = WidgetBackgroundStyle.SOLID,
     val onlyProperSalahTimes: Boolean = false,
     val showForbiddenOnHome: Boolean = true,
     val showNaflOnHome: Boolean = true,
@@ -125,6 +127,7 @@ class UserPreferencesRepository(private val context: Context) {
         val USE_24H = booleanPreferencesKey("use_24h")
         val THEME_PREF = intPreferencesKey("theme_pref")
         val DESIGN_STYLE = intPreferencesKey("design_style")
+        val WIDGET_BG_STYLE = intPreferencesKey("widget_bg_style")
         val ONLY_PROPER_SALAH_TIMES = booleanPreferencesKey("only_proper_salah_times")
         val SHOW_FORBIDDEN_HOME = booleanPreferencesKey("show_forbidden_home")
         val SHOW_NAFL_HOME = booleanPreferencesKey("show_nafl_home")
@@ -237,8 +240,11 @@ class UserPreferencesRepository(private val context: Context) {
     val settingsFlow: Flow<UserSettingsSnapshot> = context.dataStore.data.map { prefs ->
         val lang = AppLanguage.fromCode(prefs[Keys.APP_LANGUAGE] ?: AppLanguage.BANGLA.code)
         val banglaDigits = prefs[Keys.USE_BANGLA_DIGITS] ?: (lang == AppLanguage.BANGLA)
-        val rawSavedLat = prefs[Keys.LATITUDE] ?: 23.7289
-        val savedCityName = prefs[Keys.CITY_NAME] ?: "Dhaka"
+        val defaultLoc = BangladeshDistrictsCatalog.defaultLocation
+        val hasSavedCity = prefs[Keys.CITY_NAME] != null
+        val rawSavedLat = prefs[Keys.LATITUDE] ?: defaultLoc.latitude
+        val savedCityName = CityLocation.sanitizePlacePart(prefs[Keys.CITY_NAME] ?: defaultLoc.cityName)
+            .ifBlank { defaultLoc.cityName }
         val isGps = prefs[Keys.IS_GPS] ?: false
         // Migrate legacy Uttara Dhaka default (23.8103) to central Dhaka (23.7289) if non-GPS Dhaka
         val savedLat = if (!isGps && savedCityName == "Dhaka" && kotlin.math.abs(rawSavedLat - 23.8103) < 0.001) {
@@ -246,7 +252,7 @@ class UserPreferencesRepository(private val context: Context) {
         } else {
             rawSavedLat
         }
-        val savedLon = prefs[Keys.LONGITUDE] ?: 90.4125
+        val savedLon = prefs[Keys.LONGITUDE] ?: defaultLoc.longitude
         val savedTz = prefs[Keys.TIMEZONE_ID].orEmpty().ifBlank {
             BangladeshDistrictsCatalog.findNearestBundledCity(savedLat, savedLon)?.timeZoneId.orEmpty()
         }
@@ -256,15 +262,23 @@ class UserPreferencesRepository(private val context: Context) {
             useBanglaDigits = banglaDigits,
             location = CityLocation(
                 cityName = savedCityName,
-                countryName = prefs[Keys.COUNTRY_NAME] ?: "Bangladesh",
+                countryName = prefs[Keys.COUNTRY_NAME] ?: defaultLoc.countryName,
                 latitude = savedLat,
                 longitude = savedLon,
                 isGpsDetected = isGps,
-                cityNameBn = prefs[Keys.CITY_NAME_BN] ?: "ঢাকা",
-                countryNameBn = prefs[Keys.COUNTRY_NAME_BN] ?: "বাংলাদেশ",
+                cityNameBn = if (hasSavedCity) {
+                    CityLocation.sanitizePlacePart(prefs[Keys.CITY_NAME_BN].orEmpty())
+                } else {
+                    defaultLoc.cityNameBn
+                },
+                countryNameBn = if (hasSavedCity) {
+                    prefs[Keys.COUNTRY_NAME_BN].orEmpty()
+                } else {
+                    defaultLoc.countryNameBn
+                },
                 timeZoneId = savedTz,
-                subAreaName = prefs[Keys.SUB_AREA_NAME].orEmpty(),
-                subAreaNameBn = prefs[Keys.SUB_AREA_NAME_BN].orEmpty(),
+                subAreaName = CityLocation.sanitizePlacePart(prefs[Keys.SUB_AREA_NAME].orEmpty()),
+                subAreaNameBn = CityLocation.sanitizePlacePart(prefs[Keys.SUB_AREA_NAME_BN].orEmpty()),
                 altitudeMeters = prefs[Keys.ALTITUDE_METERS] ?: 0.0,
                 accuracyMeters = prefs[Keys.ACCURACY_METERS] ?: 0f
             ),
@@ -291,6 +305,9 @@ class UserPreferencesRepository(private val context: Context) {
             use24HourFormat = prefs[Keys.USE_24H] ?: false,
             themePreference = ThemePreference.fromCode(prefs[Keys.THEME_PREF] ?: 0),
             designStyle = DesignStyle.fromCode(prefs[Keys.DESIGN_STYLE] ?: DesignStyle.M3_EXPRESSIVE.code),
+            widgetBackgroundStyle = WidgetBackgroundStyle.fromCode(
+                prefs[Keys.WIDGET_BG_STYLE] ?: WidgetBackgroundStyle.SOLID.code
+            ),
             onlyProperSalahTimes = prefs[Keys.ONLY_PROPER_SALAH_TIMES] ?: false,
             showForbiddenOnHome = prefs[Keys.SHOW_FORBIDDEN_HOME] ?: true,
             showNaflOnHome = prefs[Keys.SHOW_NAFL_HOME] ?: true,
@@ -510,6 +527,10 @@ class UserPreferencesRepository(private val context: Context) {
 
     suspend fun setDesignStyle(style: DesignStyle) {
         editUserSettings { prefs -> prefs[Keys.DESIGN_STYLE] = style.code }
+    }
+
+    suspend fun setWidgetBackgroundStyle(style: WidgetBackgroundStyle) {
+        editUserSettings { prefs -> prefs[Keys.WIDGET_BG_STYLE] = style.code }
     }
 
     /**
@@ -880,9 +901,20 @@ class UserPreferencesRepository(private val context: Context) {
     }
 
     suspend fun applyHomeLayoutPreset(preset: HomeLayoutPreset) {
-        val presetConfig = HomeUiCustomization.forPreset(preset)
+        val basePreset = HomeUiCustomization.forPreset(preset)
         editUserSettings { prefs ->
-            writeHomeUiToPrefs(prefs, presetConfig)
+            // Preserve the user's custom feed section order and bottom navigation style/hiding mode
+            val preservedOrder = prefs[Keys.HOME_SECTION_ORDER]?.let { HomeFeedSection.parseOrder(it) }
+                ?: basePreset.sectionOrder
+            val preservedFloatingNav = prefs[Keys.HOME_USE_FLOATING_NAV] ?: basePreset.useFloatingNavBar
+            val preservedHideMode = prefs[Keys.HOME_NAV_BAR_HIDE_MODE]?.let { NavBarHideMode.fromCode(it) }
+                ?: basePreset.navBarHideMode
+            val mergedConfig = basePreset.copy(
+                sectionOrder = preservedOrder,
+                useFloatingNavBar = preservedFloatingNav,
+                navBarHideMode = preservedHideMode
+            )
+            writeHomeUiToPrefs(prefs, mergedConfig)
             when (preset) {
                 HomeLayoutPreset.MINIMAL -> {
                     prefs[Keys.SHOW_NAFL_HOME] = false
@@ -978,6 +1010,7 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.USE_24H] = parsed.use24HourFormat
             prefs[Keys.THEME_PREF] = parsed.themePreference.code
             prefs[Keys.DESIGN_STYLE] = parsed.designStyle.code
+            prefs[Keys.WIDGET_BG_STYLE] = parsed.widgetBackgroundStyle.code
             prefs[Keys.COLOR_PALETTE_CODE] = parsed.colorPalette.code
             prefs[Keys.LIQUID_GLASS_FROST] = parsed.liquidGlassConfig.frost
             prefs[Keys.LIQUID_GLASS_OPTICS] = parsed.liquidGlassConfig.optics

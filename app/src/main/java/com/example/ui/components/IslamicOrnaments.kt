@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +16,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -37,6 +43,7 @@ import com.example.domain.model.DesignStyle
 import com.example.ui.theme.AdaptiveDesignSurface
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.LocalAppLanguage
+import com.example.ui.theme.LocalArabicFontSizeSp
 import com.example.ui.theme.LocalDesignStyle
 import com.example.ui.theme.LocalUseBanglaDigits
 import com.example.ui.theme.SurfaceTone
@@ -45,6 +52,7 @@ import com.example.ui.theme.tabular
 /**
  * Architectural 8-pointed Islamic geometric star (Rub el Hizb) badge for Surah and Ayah numbers.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun EightPointedStarBadge(
     number: Int,
@@ -60,29 +68,45 @@ fun EightPointedStarBadge(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val side = this.size.minDimension * 0.64f
-            val topLeft = Offset((this.size.width - side) / 2f, (this.size.height - side) / 2f)
-            val strokeWidth = if (style == DesignStyle.LIQUID_GLASS) 1.35.dp.toPx() else 1.7.dp.toPx()
+        if (style == DesignStyle.M3_EXPRESSIVE) {
+            val cookieShape = MaterialShapes.Cookie9Sided.toShape()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(3.dp)
+                    .clip(cookieShape)
+                    .background(tint.copy(alpha = 0.14f))
+                    .border(
+                        width = 1.25.dp,
+                        color = tint.copy(alpha = 0.55f),
+                        shape = cookieShape
+                    )
+            )
+        } else {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val side = this.size.minDimension * 0.64f
+                val topLeft = Offset((this.size.width - side) / 2f, (this.size.height - side) / 2f)
+                val strokeWidth = 1.35.dp.toPx()
 
-            drawRect(
-                color = tint.copy(alpha = if (style == DesignStyle.LIQUID_GLASS) 0.16f else 0.11f),
-                topLeft = topLeft,
-                size = Size(side, side)
-            )
-            drawRect(
-                color = tint.copy(alpha = 0.78f),
-                topLeft = topLeft,
-                size = Size(side, side),
-                style = Stroke(width = strokeWidth)
-            )
-            rotate(degrees = 45f) {
                 drawRect(
-                    color = accent.copy(alpha = 0.85f),
+                    color = tint.copy(alpha = 0.16f),
+                    topLeft = topLeft,
+                    size = Size(side, side)
+                )
+                drawRect(
+                    color = tint.copy(alpha = 0.78f),
                     topLeft = topLeft,
                     size = Size(side, side),
                     style = Stroke(width = strokeWidth)
                 )
+                rotate(degrees = 45f) {
+                    drawRect(
+                        color = accent.copy(alpha = 0.85f),
+                        topLeft = topLeft,
+                        size = Size(side, side),
+                        style = Stroke(width = strokeWidth)
+                    )
+                }
             }
         }
         Text(
@@ -108,11 +132,12 @@ fun BismillahBannerCard(modifier: Modifier = Modifier) {
                 .padding(vertical = 20.dp, horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            val arabicSp = LocalArabicFontSizeSp.current.coerceIn(22f, 36f)
             Text(
                 text = stringResource(R.string.bismillah_arabic),
                 fontFamily = AmiriFontFamily,
-                fontSize = 28.sp,
-                lineHeight = 44.sp,
+                fontSize = arabicSp.sp,
+                lineHeight = (arabicSp * 1.57f).sp,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 textAlign = TextAlign.Center
             )

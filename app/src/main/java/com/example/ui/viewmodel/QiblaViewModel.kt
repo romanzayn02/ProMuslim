@@ -22,7 +22,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 data class QiblaUiState(
-    val location: CityLocation = BangladeshDistrictsCatalog.bangladesh64Districts.first(),
+    val location: CityLocation = BangladeshDistrictsCatalog.defaultLocation,
     val qiblaBearingDegrees: Float = 277.6f,
     val currentHeadingDegrees: Float = 0f,
     val relativeQiblaPointerDegrees: Float = 0f,
@@ -55,27 +55,27 @@ class QiblaViewModel(
         _manualHeadingDegrees
     ) { loc, reading, manualHeading ->
         val qiblaBearing = SolarPrayerCalculator.calculateQiblaBearing(loc.latitude, loc.longitude)
+            .takeIf { it.isFinite() } ?: 0f
         val distanceKm = SolarPrayerCalculator.calculateDistanceToKaabaKm(loc.latitude, loc.longitude)
 
-        val activeHeading = if (reading.isHardwareSensorAvailable) {
+        val rawHeading = if (reading.isHardwareSensorAvailable) {
             reading.azimuthDegreesTrueNorth
         } else {
             manualHeading
         }
+        val activeHeading = rawHeading.takeIf { it.isFinite() } ?: 0f
 
         val relativeAngle = ((qiblaBearing - activeHeading) % 360f + 360f) % 360f
-        var signedTurn = qiblaBearing - activeHeading
-        while (signedTurn > 180f) signedTurn -= 360f
-        while (signedTurn < -180f) signedTurn += 360f
+        val signedTurn = (((qiblaBearing - activeHeading + 540f) % 360f) + 360f) % 360f - 180f
 
-        val isAligned = abs(signedTurn) <= 5f
+        val isAligned = signedTurn.isFinite() && abs(signedTurn) <= 5f
 
         QiblaUiState(
             location = loc,
             qiblaBearingDegrees = qiblaBearing,
             currentHeadingDegrees = activeHeading,
             relativeQiblaPointerDegrees = relativeAngle,
-            shortestTurnDegrees = signedTurn.roundToInt(),
+            shortestTurnDegrees = if (signedTurn.isFinite()) signedTurn.roundToInt() else 0,
             isAlignedWithQibla = isAligned,
             distanceToKaabaKm = distanceKm,
             hasHardwareCompass = reading.isHardwareSensorAvailable,

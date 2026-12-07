@@ -53,7 +53,9 @@ import com.example.ui.theme.AdaptiveSearchField
 import com.example.ui.theme.AdaptiveSegmentedControl
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.LocalAppLanguage
+import com.example.ui.theme.LocalArabicFontSizeSp
 import com.example.ui.theme.LocalDesignStyle
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalUseBanglaDigits
 import com.example.ui.theme.SanctuaryDeepEmerald
 import com.example.ui.theme.SanctuaryLuminousGold
@@ -133,14 +135,14 @@ fun QuranDirectoryScreen(
                         Brush.linearGradient(
                             colors = if (isLiquidGlass) {
                                 listOf(
-                                    Color(0xFF0A473A).copy(alpha = 0.86f),
-                                    Color(0xFF0A2D36).copy(alpha = 0.82f),
-                                    Color(0xFF05181C).copy(alpha = 0.90f)
+                                    androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.primary, Color(0xFF061B1A), 0.42f).copy(alpha = 0.86f),
+                                    androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.secondary, Color(0xFF07161B), 0.56f).copy(alpha = 0.82f),
+                                    androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.primary, Color(0xFF030B0E), 0.80f).copy(alpha = 0.90f)
                                 )
                             } else {
                                 listOf(
                                     MaterialTheme.colorScheme.primary,
-                                    SanctuaryDeepEmerald
+                                    androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary, 0.45f)
                                 )
                             },
                             start = Offset(0f, 0f),
@@ -149,13 +151,14 @@ fun QuranDirectoryScreen(
                     )
                     .then(
                         if (isLiquidGlass) {
+                            val specScale = if (LocalLiquidGlassConfig.current.specularEnabled) 1f else 0.25f
                             Modifier.border(
                                 width = 1.15.dp,
                                 brush = Brush.linearGradient(
                                     listOf(
-                                        Color.White.copy(alpha = 0.50f),
-                                        Color.White.copy(alpha = 0.12f),
-                                        SanctuaryLuminousGold.copy(alpha = 0.32f)
+                                        Color.White.copy(alpha = 0.50f * specScale),
+                                        Color.White.copy(alpha = 0.12f * specScale),
+                                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.32f * specScale)
                                     )
                                 ),
                                 shape = bannerShape
@@ -394,11 +397,12 @@ private fun BookmarkedAyahCard(
                 }
             }
 
+            val arabicFontSp = LocalArabicFontSizeSp.current.coerceIn(20f, 40f)
             Text(
                 text = ayah.arabicText,
                 fontFamily = AmiriFontFamily,
-                fontSize = 26.sp,
-                lineHeight = 44.sp,
+                fontSize = arabicFontSp.sp,
+                lineHeight = (arabicFontSp * 1.68f).sp,
                 textAlign = TextAlign.End,
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.onSurface

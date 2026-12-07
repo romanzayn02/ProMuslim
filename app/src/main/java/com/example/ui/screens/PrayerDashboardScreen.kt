@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -46,6 +47,7 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -53,15 +55,17 @@ import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -87,6 +91,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.DailyReflectionQuote
@@ -115,10 +120,13 @@ import com.example.ui.components.PrayerAlarmsBottomSheet
 import com.example.ui.components.TurnOnDeviceLocationDialog
 import com.example.ui.theme.AdaptiveDesignSurface
 import com.example.ui.theme.AdaptiveHeroProgressBar
+import com.example.ui.theme.AdaptiveLoadingIndicator
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.LocalAppLanguage
+import com.example.ui.theme.LocalArabicFontSizeSp
 import com.example.ui.theme.LocalDesignStyle
 import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalUseBanglaDigits
 import com.example.ui.theme.SanctuaryDeepEmerald
 import com.example.ui.theme.SanctuaryLuminousGold
@@ -263,7 +271,7 @@ fun PrayerDashboardScreen(
         when (val loadState = state.scheduleState) {
             ScheduleLoadState.Loading -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    AdaptiveLoadingIndicator(contained = true)
                 }
             }
 
@@ -275,6 +283,14 @@ fun PrayerDashboardScreen(
                     homeUi.showThemeButton ||
                     homeUi.showAlertsButton
 
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    val compactFactor = ((800f - maxHeight.value) / 140f).coerceIn(0f, 1f)
+                    val topContentPad = lerp(8.dp, 4.dp, compactFactor)
+                    val sectionGap = (homeUi.sectionSpacingDp * (1f - 0.25f * compactFactor)).dp.coerceIn(3.dp, 18.dp)
+
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -283,10 +299,10 @@ fun PrayerDashboardScreen(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = 8.dp,
+                        top = topContentPad,
                         bottom = 128.dp
                     ),
-                    verticalArrangement = Arrangement.spacedBy((homeUi.sectionSpacingDp + 2).dp)
+                    verticalArrangement = Arrangement.spacedBy(sectionGap)
                 ) {
                     // 1. Single-Line Architectural Top Bar (Clean Light / Dark Toggle)
                     if (anyTopControlVisible) {
@@ -295,6 +311,7 @@ fun PrayerDashboardScreen(
                                 schedule = schedule,
                                 isDarkTheme = isDarkTheme,
                                 activeAlertsCount = state.settings.prayerAlerts.totalActiveCount,
+                                isAlertsSuspended = state.settings.prayerAlerts.isEffectivelySuspended(System.currentTimeMillis()),
                                 homeUi = homeUi,
                                 onOpenCalendar = { showCalendarSheet = true },
                                 onOpenLocationPicker = { showLocationSheet = true },
@@ -310,7 +327,7 @@ fun PrayerDashboardScreen(
                         item(key = "device_location_off_banner") {
                             AdaptiveDesignSurface(
                                 onClick = { AppPermissionsHelper.openLocationSourceSettings(context) },
-                                shape = RoundedCornerShape(18.dp),
+                                shape = RoundedCornerShape(homeUi.cardCornerRadiusDp.coerceIn(8, 28).dp),
                                 tone = SurfaceTone.ELEVATED,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -371,6 +388,8 @@ fun PrayerDashboardScreen(
                                 nowMillisFlow = nowMillisFlow,
                                 homeUi = homeUi,
                                 customFajrAngle = state.settings.customFajrAngle,
+                                showForbiddenOnHome = state.settings.showForbiddenOnHome,
+                                compactFactor = compactFactor,
                                 onResetToToday = { onSelectCalendarDate(null) },
                                 onOpenCalendar = { showCalendarSheet = true }
                             )
@@ -402,6 +421,7 @@ fun PrayerDashboardScreen(
                                             showCheckOption = state.settings.showTrackerOnHome,
                                             isPeriodExcusedDay = state.isSelectedDateExcused,
                                             homeUi = homeUi,
+                                            compactFactor = compactFactor,
                                             onTogglePrayerCompleted = onTogglePrayerCompleted
                                         )
                                     }
@@ -417,7 +437,7 @@ fun PrayerDashboardScreen(
                                         ).toInt()
                                         AdaptiveDesignSurface(
                                             onClick = onOpenQiblaCompass,
-                                            shape = RoundedCornerShape(homeUi.cardCornerRadiusDp.coerceIn(14, 24).dp),
+                                            shape = RoundedCornerShape(homeUi.cardCornerRadiusDp.coerceIn(8, 28).dp),
                                             tone = SurfaceTone.ELEVATED,
                                             modifier = Modifier
                                                 .fillMaxWidth()
@@ -571,6 +591,7 @@ fun PrayerDashboardScreen(
                         }
                     }
                 }
+                }
             }
         }
     }
@@ -585,6 +606,7 @@ private fun SingleLineDashboardTopBar(
     schedule: DailyPrayerSchedule,
     isDarkTheme: Boolean,
     activeAlertsCount: Int,
+    isAlertsSuspended: Boolean = false,
     homeUi: HomeUiCustomization,
     onOpenCalendar: () -> Unit,
     onOpenLocationPicker: () -> Unit,
@@ -617,7 +639,7 @@ private fun SingleLineDashboardTopBar(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (!homeUi.showLocationChip) Arrangement.End else Arrangement.spacedBy(5.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp, if (!homeUi.showLocationChip) Alignment.End else Alignment.Start)
     ) {
         // 1. Primary Date Pill
         if (homeUi.showDateChip) {
@@ -774,10 +796,11 @@ private fun SingleLineDashboardTopBar(
 
         // 5. Top-Right Alerts Button
         if (homeUi.showAlertsButton) {
+            val showActiveAlertsBadge = !isAlertsSuspended && hasActiveAlerts
             AdaptiveDesignSurface(
                 onClick = onOpenAlarms,
                 shape = CircleShape,
-                tone = if (hasActiveAlerts) SurfaceTone.PRIMARY_CONTAINER else SurfaceTone.ELEVATED,
+                tone = if (showActiveAlertsBadge) SurfaceTone.PRIMARY_CONTAINER else SurfaceTone.ELEVATED,
                 useLiveContentBackdrop = false,
                 isFloatingChrome = true,
                 modifier = Modifier
@@ -791,7 +814,7 @@ private fun SingleLineDashboardTopBar(
                 ) {
                     BadgedBox(
                         badge = {
-                            if (hasActiveAlerts) {
+                            if (showActiveAlertsBadge) {
                                 Badge(
                                     containerColor = MaterialTheme.colorScheme.primary,
                                     contentColor = MaterialTheme.colorScheme.onPrimary
@@ -805,16 +828,20 @@ private fun SingleLineDashboardTopBar(
                         }
                     ) {
                         Icon(
-                            imageVector = if (hasActiveAlerts) {
-                                Icons.Filled.NotificationsActive
-                            } else {
-                                Icons.Outlined.NotificationsNone
+                            imageVector = when {
+                                isAlertsSuspended -> Icons.Outlined.NotificationsOff
+                                hasActiveAlerts -> Icons.Filled.NotificationsActive
+                                else -> Icons.Outlined.NotificationsNone
                             },
-                            contentDescription = AppStrings.tr(lang, "নামাজের এলার্ট", "Prayer Alerts"),
-                            tint = if (hasActiveAlerts) {
-                                MaterialTheme.colorScheme.primary
+                            contentDescription = if (isAlertsSuspended) {
+                                AppStrings.tr(lang, "এলার্ট স্থগিত আছে", "Alerts suspended")
                             } else {
-                                MaterialTheme.colorScheme.onSurface
+                                AppStrings.tr(lang, "নামাজের এলার্ট", "Prayer Alerts")
+                            },
+                            tint = when {
+                                isAlertsSuspended -> MaterialTheme.colorScheme.error
+                                hasActiveAlerts -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.onSurface
                             },
                             modifier = Modifier.size(19.dp)
                         )
@@ -832,6 +859,8 @@ private fun HeroLiveWaqtCard(
     nowMillisFlow: StateFlow<Long>,
     homeUi: HomeUiCustomization,
     customFajrAngle: Double,
+    showForbiddenOnHome: Boolean = true,
+    compactFactor: Float = 0f,
     onResetToToday: () -> Unit,
     onOpenCalendar: () -> Unit
 ) {
@@ -839,7 +868,7 @@ private fun HeroLiveWaqtCard(
     val useBnDigits = LocalUseBanglaDigits.current
     val designStyle = LocalDesignStyle.current
     val isLiquidGlass = designStyle == DesignStyle.LIQUID_GLASS
-    val isForbiddenActive = schedule.activeForbiddenSlot != null && schedule.activeForbiddenSlot.id != "SUNSET"
+    val isForbiddenActive = showForbiddenOnHome && schedule.activeForbiddenSlot != null && schedule.activeForbiddenSlot.id != "SUNSET"
 
     val activeFajrAngle = if (schedule.method == CalculationMethod.CUSTOM) {
         customFajrAngle
@@ -892,20 +921,23 @@ private fun HeroLiveWaqtCard(
         )
     }
 
-    val heroVerticalPad = when (homeUi.heroDensity) {
-        HeroCardDensity.COMPACT -> 13.dp
-        HeroCardDensity.STANDARD -> 17.dp
+    val baseHeroVerticalPad = when (homeUi.heroDensity) {
+        HeroCardDensity.COMPACT -> 11.dp
+        HeroCardDensity.STANDARD -> 16.dp
         HeroCardDensity.SPACIOUS -> 22.dp
     }
-    val heroInnerGap = when (homeUi.heroDensity) {
-        HeroCardDensity.COMPACT -> 8.dp
-        HeroCardDensity.STANDARD -> 11.dp
+    val heroVerticalPad = (baseHeroVerticalPad * (1f - 0.22f * compactFactor)).coerceAtLeast(8.dp)
+    val baseHeroInnerGap = when (homeUi.heroDensity) {
+        HeroCardDensity.COMPACT -> 6.dp
+        HeroCardDensity.STANDARD -> 10.dp
         HeroCardDensity.SPACIOUS -> 14.dp
     }
-    val titleSp = (31f * homeUi.heroFontScale).sp
-    val subtitleSp = (14.5f * homeUi.heroFontScale).sp
-    val timerSp = (31f * homeUi.heroFontScale).sp
-    val heroCorner = (homeUi.cardCornerRadiusDp + 10).coerceIn(18, 34).dp
+    val heroInnerGap = (baseHeroInnerGap * (1f - 0.22f * compactFactor)).coerceAtLeast(5.dp)
+    val fontCompactScale = 1f - 0.14f * compactFactor
+    val titleSp = (31f * homeUi.heroFontScale * fontCompactScale).sp
+    val subtitleSp = (14.5f * homeUi.heroFontScale * fontCompactScale).sp
+    val timerSp = (31f * homeUi.heroFontScale * fontCompactScale).sp
+    val heroCorner = (homeUi.cardCornerRadiusDp.coerceIn(8, 28) + 4).coerceAtMost(32).dp
     val heroShape = RoundedCornerShape(heroCorner)
 
     val isDarkHero = LocalIsDarkTheme.current
@@ -1183,6 +1215,7 @@ private fun HeroLiveWaqtCard(
                             time = AppStrings.digits(schedule.sahriEndFormatted, useBnDigits),
                             icon = Icons.Outlined.NightsStay,
                             isLiquidGlass = isLiquidGlass,
+                            compactFactor = compactFactor,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -1192,6 +1225,7 @@ private fun HeroLiveWaqtCard(
                             time = AppStrings.digits(schedule.iftarStartFormatted, useBnDigits),
                             icon = Icons.Outlined.WbTwilight,
                             isLiquidGlass = isLiquidGlass,
+                            compactFactor = compactFactor,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -1201,6 +1235,7 @@ private fun HeroLiveWaqtCard(
                             time = AppStrings.digits(schedule.sunriseFormatted, useBnDigits),
                             icon = Icons.Outlined.WbSunny,
                             isLiquidGlass = isLiquidGlass,
+                            compactFactor = compactFactor,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -1210,6 +1245,7 @@ private fun HeroLiveWaqtCard(
                             time = AppStrings.digits(schedule.sunsetFormatted, useBnDigits),
                             icon = Icons.Outlined.Schedule,
                             isLiquidGlass = isLiquidGlass,
+                            compactFactor = compactFactor,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -1247,9 +1283,12 @@ private fun HeroQuickTimePill(
     time: String,
     icon: ImageVector,
     isLiquidGlass: Boolean,
+    compactFactor: Float = 0f,
     modifier: Modifier = Modifier
 ) {
     val pillShape = RoundedCornerShape(if (isLiquidGlass) 16.dp else 18.dp)
+    val pillVertPad = lerp(8.dp, 4.dp, compactFactor)
+    val iconSize = lerp(14.dp, 12.dp, compactFactor)
     Box(
         modifier = modifier
             .clip(pillShape)
@@ -1279,7 +1318,7 @@ private fun HeroQuickTimePill(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 8.dp),
+                .padding(horizontal = 6.dp, vertical = pillVertPad),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
@@ -1287,7 +1326,7 @@ private fun HeroQuickTimePill(
                 imageVector = icon,
                 contentDescription = null,
                 tint = SanctuaryLuminousGold,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(iconSize)
             )
             Text(
                 text = label,
@@ -1320,6 +1359,7 @@ private fun PrayerTimesSectionBlock(
     showCheckOption: Boolean,
     isPeriodExcusedDay: Boolean,
     homeUi: HomeUiCustomization,
+    compactFactor: Float = 0f,
     onTogglePrayerCompleted: (PrayerName, Boolean) -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -1331,7 +1371,7 @@ private fun PrayerTimesSectionBlock(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 2.dp, bottom = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(lerp(8.dp, 5.dp, compactFactor))
     ) {
         if (homeUi.showPrayerTimesHeading) {
             Row(
@@ -1362,20 +1402,25 @@ private fun PrayerTimesSectionBlock(
             }
         }
 
+        val effectivePrayerGap = (homeUi.prayerCardSpacingDp * (1f - 0.35f * compactFactor)).dp.coerceIn(3.dp, 14.dp)
+        val r = homeUi.cardCornerRadiusDp.coerceIn(8, 28)
+
         if (designStyle == DesignStyle.LIQUID_GLASS) {
-            // Apple Liquid Glass unified refractive glass plate with hairline dividers
+            // Apple Liquid Glass unified refractive glass plate with configurable spacing / hairline dividers
             AdaptiveDesignSurface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape((homeUi.cardCornerRadiusDp + 6).coerceIn(18, 30).dp),
+                shape = RoundedCornerShape(r.dp),
                 tone = SurfaceTone.BASE
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp, horizontal = 6.dp)
+                        .padding(vertical = 6.dp, horizontal = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(effectivePrayerGap)
                 ) {
+                    val showDividers = effectivePrayerGap <= 4.5.dp
                     waqts.forEachIndexed { idx, waqtCard ->
-                        if (idx > 0 && !waqtCard.isRunningNow && !waqts[idx - 1].isRunningNow) {
+                        if (showDividers && idx > 0 && !waqtCard.isRunningNow && !waqts[idx - 1].isRunningNow) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = 14.dp),
                                 thickness = 0.6.dp,
@@ -1391,6 +1436,8 @@ private fun PrayerTimesSectionBlock(
                             showCheckOption = showCheckOption,
                             isPeriodExcusedDay = isPeriodExcusedDay,
                             homeUi = homeUi,
+                            compactFactor = compactFactor,
+                            showSubtleRowContainer = !showDividers,
                             onToggleCompleted = {
                                 onTogglePrayerCompleted(waqtCard.prayer, waqtCard.isCompleted)
                             }
@@ -1400,19 +1447,19 @@ private fun PrayerTimesSectionBlock(
             }
         } else {
             // Material 3 Expressive connected asymmetric-corner tonal blocks
-            val gapDp = (homeUi.prayerCardSpacingDp / 2).coerceIn(3, 8).dp
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(gapDp)
+                verticalArrangement = Arrangement.spacedBy(effectivePrayerGap)
             ) {
                 waqts.forEachIndexed { idx, waqtCard ->
-                    val outerRadius = (homeUi.cardCornerRadiusDp + 4).coerceIn(14, 28).dp
+                    val outerRadius = r.dp
+                    val innerSeam = (r / 3).coerceIn(4, 10).dp
                     val itemShape = rememberExpressiveGroupedShape(
                         index = idx,
                         count = waqts.size,
                         isHighlighted = waqtCard.isRunningNow,
                         outerRadius = outerRadius,
-                        innerRadius = 7.dp
+                        innerRadius = innerSeam
                     )
                     val isNextHighlighted = waqtCard.isNextUpcoming && homeUi.showNextWaqtHighlight
                     val tone = when {
@@ -1434,6 +1481,7 @@ private fun PrayerTimesSectionBlock(
                             showCheckOption = showCheckOption,
                             isPeriodExcusedDay = isPeriodExcusedDay,
                             homeUi = homeUi,
+                            compactFactor = compactFactor,
                             onToggleCompleted = {
                                 onTogglePrayerCompleted(waqtCard.prayer, waqtCard.isCompleted)
                             }
@@ -1451,12 +1499,16 @@ private fun LiquidGlassPrayerRow(
     showCheckOption: Boolean,
     isPeriodExcusedDay: Boolean,
     homeUi: HomeUiCustomization,
+    compactFactor: Float = 0f,
+    showSubtleRowContainer: Boolean = false,
     onToggleCompleted: () -> Unit
 ) {
     val isDark = LocalIsDarkTheme.current
+    val glassConfig = LocalLiquidGlassConfig.current
     val cs = MaterialTheme.colorScheme
     val isNextHighlighted = item.isNextUpcoming && homeUi.showNextWaqtHighlight
-    val lensShape = RoundedCornerShape(18.dp)
+    val lensShape = RoundedCornerShape((homeUi.cardCornerRadiusDp.coerceIn(8, 28) - 4).coerceAtLeast(6).dp)
+    val rimAlphaScale = if (glassConfig.specularEnabled) 1f else 0.25f
 
     val rowModifier = when {
         item.isRunningNow -> Modifier
@@ -1485,8 +1537,8 @@ private fun LiquidGlassPrayerRow(
                 width = 1.dp,
                 brush = Brush.linearGradient(
                     listOf(
-                        if (item.isInMakruhNow) cs.error.copy(alpha = 0.7f) else Color.White.copy(alpha = if (isDark) 0.36f else 0.96f),
-                        if (item.isInMakruhNow) cs.error.copy(alpha = 0.25f) else cs.primary.copy(alpha = 0.32f)
+                        if (item.isInMakruhNow) cs.error.copy(alpha = 0.7f * rimAlphaScale) else Color.White.copy(alpha = (if (isDark) 0.36f else 0.96f) * rimAlphaScale),
+                        if (item.isInMakruhNow) cs.error.copy(alpha = 0.25f * rimAlphaScale) else cs.primary.copy(alpha = 0.32f * rimAlphaScale)
                     )
                 ),
                 shape = lensShape
@@ -1496,6 +1548,12 @@ private fun LiquidGlassPrayerRow(
             .clip(lensShape)
             .background(
                 if (isDark) Color.White.copy(alpha = 0.07f) else cs.secondaryContainer.copy(alpha = 0.32f)
+            )
+        showSubtleRowContainer -> Modifier
+            .fillMaxWidth()
+            .clip(lensShape)
+            .background(
+                if (isDark) Color.White.copy(alpha = 0.03f) else Color.White.copy(alpha = 0.24f)
             )
         else -> Modifier.fillMaxWidth()
     }
@@ -1508,6 +1566,7 @@ private fun LiquidGlassPrayerRow(
             showCheckOption = showCheckOption,
             isPeriodExcusedDay = isPeriodExcusedDay,
             homeUi = homeUi,
+            compactFactor = compactFactor,
             onToggleCompleted = onToggleCompleted
         )
     }
@@ -1519,6 +1578,7 @@ private fun PrayerRowInnerContent(
     showCheckOption: Boolean,
     isPeriodExcusedDay: Boolean,
     homeUi: HomeUiCustomization,
+    compactFactor: Float = 0f,
     onToggleCompleted: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -1540,14 +1600,21 @@ private fun PrayerRowInnerContent(
         label = "prayerCheckScale_${item.prayer.id}"
     )
 
+    val rowVerticalPad = if (showCheckOption && !isPeriodExcusedDay) {
+        lerp(4.dp, 1.dp, compactFactor)
+    } else {
+        lerp(11.dp, 7.dp, compactFactor)
+    }
+    val checkButtonSize = lerp(44.dp, 40.dp, compactFactor)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
                 start = 16.dp,
                 end = if (showCheckOption) 8.dp else 16.dp,
-                top = 11.dp,
-                bottom = 11.dp
+                top = rowVerticalPad,
+                bottom = rowVerticalPad
             )
     ) {
         Row(
@@ -1585,7 +1652,11 @@ private fun PrayerRowInnerContent(
                         text = item.prayer.arabicTitle,
                         fontFamily = AmiriFontFamily,
                         fontSize = 15.sp,
-                        color = cs.onSurfaceVariant,
+                        color = when {
+                            item.isRunningNow && item.isInMakruhNow -> cs.onErrorContainer.copy(alpha = 0.85f)
+                            item.isRunningNow -> cs.onPrimaryContainer.copy(alpha = 0.85f)
+                            else -> cs.onSurfaceVariant
+                        },
                         maxLines = 1,
                         softWrap = false
                     )
@@ -1633,7 +1704,7 @@ private fun PrayerRowInnerContent(
                                 onToggleCompleted()
                             },
                             modifier = Modifier
-                                .minimumInteractiveComponentSize()
+                                .size(checkButtonSize)
                                 .testTag("toggle_prayer_done_${item.prayer.id.lowercase()}")
                         ) {
                             Icon(
@@ -1700,11 +1771,13 @@ private fun PrayerRowInnerContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LivePulseDot(color: Color) {
+    val style = LocalDesignStyle.current
     val infinite = rememberInfiniteTransition(label = "liveWaqtPulse")
     val pulseAlpha = infinite.animateFloat(
-        initialValue = 0.45f,
+        initialValue = 0.55f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(1100),
@@ -1712,15 +1785,26 @@ private fun LivePulseDot(color: Color) {
         ),
         label = "pulseAlpha"
     )
-    androidx.compose.foundation.Canvas(modifier = Modifier.size(14.dp)) {
-        drawCircle(
-            color = color.copy(alpha = pulseAlpha.value * 0.35f),
-            radius = size.minDimension * 0.5f
+    if (style == DesignStyle.M3_EXPRESSIVE) {
+        val pulseScale = 0.88f + (pulseAlpha.value - 0.55f) * 0.35f
+        Box(
+            modifier = Modifier
+                .size(14.dp)
+                .scale(pulseScale)
+                .clip(MaterialShapes.Sunny.toShape())
+                .background(color.copy(alpha = pulseAlpha.value))
         )
-        drawCircle(
-            color = color,
-            radius = size.minDimension * 0.25f
-        )
+    } else {
+        androidx.compose.foundation.Canvas(modifier = Modifier.size(14.dp)) {
+            drawCircle(
+                color = color.copy(alpha = pulseAlpha.value * 0.35f),
+                radius = size.minDimension * 0.5f
+            )
+            drawCircle(
+                color = color,
+                radius = size.minDimension * 0.25f
+            )
+        }
     }
 }
 
@@ -1747,7 +1831,7 @@ private fun RamadanMubarakHomeCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("ramadan_home_card"),
-        shape = RoundedCornerShape((cornerRadiusDp + 6).coerceIn(16, 30).dp),
+        shape = RoundedCornerShape(cornerRadiusDp.coerceIn(8, 28).dp),
         tone = SurfaceTone.SECONDARY_CONTAINER,
         accentBorderColor = MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
     ) {
@@ -1888,7 +1972,7 @@ private fun NaflWaqtsCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("nafl_waqts_card"),
-        shape = RoundedCornerShape((cornerRadiusDp + 6).coerceIn(16, 30).dp),
+        shape = RoundedCornerShape(cornerRadiusDp.coerceIn(8, 28).dp),
         tone = SurfaceTone.BASE
     ) {
         Column(
@@ -1926,7 +2010,7 @@ private fun NaflWaqtsCard(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 naflSlots.forEach { slot ->
                     AdaptiveDesignSurface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape((cornerRadiusDp.coerceIn(8, 28) - 4).coerceAtLeast(6).dp),
                         tone = if (slot.isActiveNow) SurfaceTone.TERTIARY_CONTAINER else SurfaceTone.SUBTLE,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1998,7 +2082,7 @@ private fun ContinueQuranQuickCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("home_continue_quran_card"),
-        shape = RoundedCornerShape((cornerRadiusDp + 6).coerceIn(16, 30).dp),
+        shape = RoundedCornerShape(cornerRadiusDp.coerceIn(8, 28).dp),
         tone = SurfaceTone.PRIMARY_CONTAINER
     ) {
         Row(
@@ -2056,10 +2140,11 @@ private fun DailyReflectionCard(
 ) {
     val lang = LocalAppLanguage.current
     val useBnDigits = LocalUseBanglaDigits.current
+    val arabicFontSp = LocalArabicFontSizeSp.current.coerceIn(20f, 36f)
 
     AdaptiveDesignSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape((cornerRadiusDp + 6).coerceIn(16, 30).dp),
+        shape = RoundedCornerShape(cornerRadiusDp.coerceIn(8, 28).dp),
         tone = SurfaceTone.BASE
     ) {
         Column(
@@ -2076,8 +2161,8 @@ private fun DailyReflectionCard(
             Text(
                 text = reflection.arabic,
                 fontFamily = AmiriFontFamily,
-                fontSize = 26.sp,
-                lineHeight = 44.sp,
+                fontSize = arabicFontSp.sp,
+                lineHeight = (arabicFontSp * 1.65f).sp,
                 textAlign = TextAlign.End,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.fillMaxWidth()

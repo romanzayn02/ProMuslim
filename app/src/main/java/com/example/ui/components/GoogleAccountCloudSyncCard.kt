@@ -24,7 +24,6 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.localization.AppStrings
 import com.example.ui.theme.AdaptiveDesignSurface
+import com.example.ui.theme.AdaptiveLoadingIndicator
 import com.example.ui.theme.LocalAppLanguage
 import com.example.ui.theme.LocalUseBanglaDigits
 import com.example.ui.theme.SectionAccentHeader
@@ -186,9 +186,8 @@ private fun SignedOutLocalModeContent(
                 .testTag("settings_google_sign_in_button")
         ) {
             if (account.isSigningIn) {
-                CircularProgressIndicator(
+                AdaptiveLoadingIndicator(
                     modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.2.dp,
                     color = MaterialTheme.colorScheme.onPrimary
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -318,9 +317,8 @@ private fun SignedInCloudSyncContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (isSyncing) {
-                    CircularProgressIndicator(
+                    AdaptiveLoadingIndicator(
                         modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.primary
                     )
                 } else {

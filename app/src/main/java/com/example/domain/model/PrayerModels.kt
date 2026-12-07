@@ -325,11 +325,17 @@ data class CityLocation(
     val altitudeMeters: Double = 0.0,
     val accuracyMeters: Float = 0f
 ) {
-    fun displayCity(lang: AppLanguage): String =
-        if (lang == AppLanguage.BANGLA && cityNameBn.isNotBlank()) cityNameBn else cityName
+    fun displayCity(lang: AppLanguage): String {
+        val bnClean = sanitizePlacePart(cityNameBn)
+        val enClean = sanitizePlacePart(cityName)
+        return if (lang == AppLanguage.BANGLA && bnClean.isNotBlank()) bnClean else enClean.ifBlank { cityName }
+    }
 
-    fun displaySubArea(lang: AppLanguage): String =
-        if (lang == AppLanguage.BANGLA && subAreaNameBn.isNotBlank()) subAreaNameBn else subAreaName
+    fun displaySubArea(lang: AppLanguage): String {
+        val bnClean = sanitizePlacePart(subAreaNameBn)
+        val enClean = sanitizePlacePart(subAreaName)
+        return if (lang == AppLanguage.BANGLA && bnClean.isNotBlank()) bnClean else enClean
+    }
 
     /**
      * Compact label ideal for the single-line top bar: shows "Area, City" if sub-area exists,
@@ -395,6 +401,27 @@ data class CityLocation(
         val approxOffsetHours = (longitude / 15.0).roundToInt().coerceIn(-12, 14)
         val sign = if (approxOffsetHours >= 0) "+" else ""
         return TimeZone.getTimeZone("GMT$sign$approxOffsetHours")
+    }
+
+    companion object {
+        private val PLUS_CODE_PREFIX_REGEX =
+            Regex("^[0-9A-Za-z]{2,8}\\+[0-9A-Za-z]{2,5}(?:\\s*,\\s*|\\s+|$)")
+        private val RAW_COORDS_REGEX =
+            Regex("^-?\\d+(?:\\.\\d+)?\\s*,\\s*-?\\d+(?:\\.\\d+)?$")
+
+        /**
+         * Removes Google Plus Codes / Open Location Codes (e.g., "4M68+3F9") and raw numeric
+         * coordinate strings that Android Geocoder may return in `featureName` for rural areas.
+         */
+        fun sanitizePlacePart(raw: String): String {
+            val trimmed = raw.trim()
+            if (trimmed.isBlank()) return ""
+            val cleaned = PLUS_CODE_PREFIX_REGEX.replaceFirst(trimmed, "").trim()
+            if (cleaned.isBlank()) return ""
+            if (RAW_COORDS_REGEX.matches(cleaned)) return ""
+            if (!cleaned.any { it.isLetter() }) return ""
+            return cleaned
+        }
     }
 }
 
@@ -525,3 +552,20 @@ data class DailyPrayerSchedule(
     val currentWindowProgress: Float,
     val isFromLiveApi: Boolean
 )
+
+enum class WidgetBackgroundStyle(val code: Int) {
+    SOLID(0),
+    FROSTED(1),
+    TRANSPARENT(2);
+
+    fun label(lang: AppLanguage): String = when (this) {
+        SOLID -> if (lang == AppLanguage.BANGLA) "সলিড" else "Solid"
+        FROSTED -> if (lang == AppLanguage.BANGLA) "ফ্রস্টেড" else "Frosted"
+        TRANSPARENT -> if (lang == AppLanguage.BANGLA) "স্বচ্ছ" else "Transparent"
+    }
+
+    companion object {
+        fun fromCode(code: Int): WidgetBackgroundStyle =
+            entries.firstOrNull { it.code == code } ?: SOLID
+    }
+}

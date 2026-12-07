@@ -92,11 +92,50 @@ interface ProMuslimDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertExcuseDay(entity: DailyExcuseDayEntity)
 
+    @Query("SELECT * FROM daily_excuse_days WHERE dateIso = :dateIso LIMIT 1")
+    suspend fun getExcuseDay(dateIso: String): DailyExcuseDayEntity?
+
     @Query("UPDATE prayer_completions SET isCompleted = 0 WHERE dateIso = :dateIso AND isCompleted = 1")
     suspend fun clearCompletedPrayersForDate(dateIso: String)
 
     @Query("UPDATE amal_completions SET isCompleted = 0 WHERE dateIso = :dateIso AND isCompleted = 1")
     suspend fun clearCompletedAmalsForDate(dateIso: String)
+
+    @Transaction
+    suspend fun mergeDailyLogUnionFromRemote(
+        dateIso: String,
+        completedPrayerIds: Set<String>,
+        completedAmalIds: Set<String>,
+        isExcused: Boolean,
+        isRamadanDay: Boolean
+    ) {
+        for (prayerId in completedPrayerIds) {
+            upsertPrayerCompletion(
+                PrayerCompletionEntity(
+                    dateIso = dateIso,
+                    prayerId = prayerId,
+                    isCompleted = true
+                )
+            )
+        }
+        for (amalId in completedAmalIds) {
+            upsertAmalCompletion(
+                DailyAmalCompletionEntity(
+                    dateIso = dateIso,
+                    amalId = amalId,
+                    isCompleted = true
+                )
+            )
+        }
+        val existingExcuse = getExcuseDay(dateIso)
+        upsertExcuseDay(
+            DailyExcuseDayEntity(
+                dateIso = dateIso,
+                isExcused = isExcused || (existingExcuse?.isExcused == true),
+                isRamadanDay = isRamadanDay || (existingExcuse?.isRamadanDay == true)
+            )
+        )
+    }
 
     @Transaction
     suspend fun reconcileDailyLogFromRemote(

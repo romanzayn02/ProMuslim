@@ -151,7 +151,8 @@ class MainActivity : ComponentActivity() {
                 colorPalette = appSettings.colorPalette,
                 liquidGlassConfig = appSettings.liquidGlassConfig,
                 appLanguage = appSettings.appLanguage,
-                useBanglaDigits = appSettings.useBanglaDigits
+                useBanglaDigits = appSettings.useBanglaDigits,
+                arabicFontSizeSp = appSettings.arabicFontSizeSp
             ) {
                 when {
                     !permissionsSnapshot.allRequiredGranted ||

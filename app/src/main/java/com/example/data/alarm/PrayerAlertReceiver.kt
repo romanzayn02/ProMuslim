@@ -107,6 +107,9 @@ class PrayerAlertReceiver : BroadcastReceiver() {
                     cached?.prayerAlerts?.useAlarmAudioStream ?: false
                 }
 
+                // Capture screen-off/locked state BEFORE posting & pulsing wake lock so the service knows too
+                val wasScreenOffOrLocked = PrayerAlertPlaybackService.isDeviceScreenOffOrLocked(appCtx)
+
                 // 1. SYNCHRONOUSLY post the lock-screen / heads-up notification right here inside onReceive()
                 // with ZERO coroutine or disk I/O delay so it appears immediately while locked even on strict OEMs.
                 PrayerAlertPlaybackService.postSynchronousWaqtNotificationFromReceiver(
@@ -137,7 +140,8 @@ class PrayerAlertReceiver : BroadcastReceiver() {
                     respectSilentHint = respectSilent,
                     useAlarmStreamHint = useAlarmStream,
                     alertToken = alertToken,
-                    notificationAlreadyPosted = true
+                    notificationAlreadyPosted = true,
+                    wasScreenOffOrLockedHint = wasScreenOffOrLocked
                 )
 
                 // 3. Reschedule tomorrow's occurrence (for non-test alarms) AND run a 1.5s HyperOS FGS watchdog:

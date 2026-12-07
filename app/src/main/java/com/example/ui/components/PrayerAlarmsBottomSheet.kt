@@ -66,7 +66,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
-import com.example.ui.theme.AdaptiveSheetDragHandle
+import com.example.ui.theme.AdaptiveSheetCloseButton
 import com.example.ui.theme.AdaptiveSwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -239,7 +239,8 @@ fun PrayerAlarmsBottomSheet(
             onDismiss()
         },
         sheetState = sheetState,
-        dragHandle = { AdaptiveSheetDragHandle() },
+        sheetGesturesEnabled = false,
+        dragHandle = null,
         containerColor = adaptiveSheetContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
@@ -250,7 +251,7 @@ fun PrayerAlarmsBottomSheet(
             contentPadding = PaddingValues(
                 start = 18.dp,
                 end = 18.dp,
-                top = 4.dp,
+                top = 16.dp,
                 bottom = 36.dp
             ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -259,23 +260,38 @@ fun PrayerAlarmsBottomSheet(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.NotificationsActive,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Text(
-                            text = AppStrings.tr(
-                                lang,
-                                "নামাজের ওয়াক্ত এলার্ট ও কাস্টম সাউন্ড",
-                                "Prayer Waqt Alerts & Custom Sound"
-                            ),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.NotificationsActive,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Text(
+                                text = AppStrings.tr(
+                                    lang,
+                                    "নামাজের ওয়াক্ত এলার্ট ও কাস্টম সাউন্ড",
+                                    "Prayer Waqt Alerts & Custom Sound"
+                                ),
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        AdaptiveSheetCloseButton(
+                            onClick = {
+                                onStopPreview()
+                                onDismiss()
+                            }
                         )
                     }
                     Text(

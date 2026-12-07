@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -39,12 +40,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -120,12 +126,14 @@ fun AtmosphereBackdrop(
 ) {
     val style = LocalDesignStyle.current
     val isDark = LocalIsDarkTheme.current
+    val glassConfig = LocalLiquidGlassConfig.current
     val isLiquidGlass = style == DesignStyle.LIQUID_GLASS
     val bgColor = MaterialTheme.colorScheme.background
     val primaryColor = MaterialTheme.colorScheme.primary
     val secondaryColor = MaterialTheme.colorScheme.secondary
 
     val ambientBackdropState = rememberLiquidGlassBackdropState(withPreBlurredLayer = true)
+    val dynamicPreBlurRadius = (2f + 26f * glassConfig.safeFrost).dp
 
     CompositionLocalProvider(
         LocalLiquidGlassAmbientBackdrop provides if (isLiquidGlass) ambientBackdropState else null,
@@ -144,13 +152,27 @@ fun AtmosphereBackdrop(
                         state = ambientBackdropState,
                         enabled = isLiquidGlass,
                         contentKey = Triple(atmosphere, isDark, primaryColor.value),
-                        preBlurRadius = 22.dp
+                        preBlurRadius = dynamicPreBlurRadius
                     )
             ) {
                 val tertiaryColor = MaterialTheme.colorScheme.tertiary
                 val primaryContainerColor = MaterialTheme.colorScheme.primaryContainer
                 val secondaryContainerColor = MaterialTheme.colorScheme.secondaryContainer
                 if (isLiquidGlass) {
+                    val atmosphereAccentTop = when (atmosphere) {
+                        PrayerAtmosphere.FAJR_DAWN -> androidx.compose.ui.graphics.lerp(primaryColor, Color(0xFF6EC6FF), 0.35f)
+                        PrayerAtmosphere.DHUHR_DAYLIGHT -> androidx.compose.ui.graphics.lerp(primaryColor, Color(0xFF81D4FA), 0.30f)
+                        PrayerAtmosphere.ASR_GOLDEN -> androidx.compose.ui.graphics.lerp(primaryColor, SanctuaryLuminousGold, 0.40f)
+                        PrayerAtmosphere.MAGHRIB_TWILIGHT -> androidx.compose.ui.graphics.lerp(tertiaryColor, Color(0xFFFF8A65), 0.38f)
+                        PrayerAtmosphere.ISHA_NIGHT -> primaryColor
+                    }
+                    val atmosphereAccentMid = when (atmosphere) {
+                        PrayerAtmosphere.FAJR_DAWN -> androidx.compose.ui.graphics.lerp(tertiaryColor, Color(0xFFCE93D8), 0.32f)
+                        PrayerAtmosphere.DHUHR_DAYLIGHT -> androidx.compose.ui.graphics.lerp(secondaryColor, Color(0xFFB3E5FC), 0.25f)
+                        PrayerAtmosphere.ASR_GOLDEN -> androidx.compose.ui.graphics.lerp(tertiaryColor, Color(0xFFFFB74D), 0.36f)
+                        PrayerAtmosphere.MAGHRIB_TWILIGHT -> androidx.compose.ui.graphics.lerp(primaryColor, Color(0xFF9575CD), 0.35f)
+                        PrayerAtmosphere.ISHA_NIGHT -> tertiaryColor
+                    }
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val w = size.width
                         val h = size.height
@@ -167,11 +189,11 @@ fun AtmosphereBackdrop(
                             )
                         )
 
-                        // Soft refractive color orbs derived from active palette so glass lenses refract real color
+                        // Soft refractive color orbs attuned to both PrayerAtmosphere & active Material palette
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    primaryColor.copy(alpha = if (isDark) 0.24f else 0.18f),
+                                    atmosphereAccentTop.copy(alpha = if (isDark) 0.28f else 0.22f),
                                     Color.Transparent
                                 ),
                                 center = Offset(w * 0.12f, h * 0.12f),
@@ -183,7 +205,7 @@ fun AtmosphereBackdrop(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    tertiaryColor.copy(alpha = if (isDark) 0.20f else 0.15f),
+                                    atmosphereAccentMid.copy(alpha = if (isDark) 0.22f else 0.17f),
                                     Color.Transparent
                                 ),
                                 center = Offset(w * 0.90f, h * 0.44f),
@@ -208,8 +230,8 @@ fun AtmosphereBackdrop(
                             brush = Brush.horizontalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    (if (isDark) primaryColor else Color.White).copy(alpha = if (isDark) 0.14f else 0.55f),
-                                    (if (isDark) secondaryColor else Color.White).copy(alpha = if (isDark) 0.10f else 0.40f),
+                                    (if (isDark) atmosphereAccentTop else Color.White).copy(alpha = if (isDark) 0.16f else 0.55f),
+                                    (if (isDark) atmosphereAccentMid else Color.White).copy(alpha = if (isDark) 0.12f else 0.40f),
                                     Color.Transparent
                                 )
                             ),
@@ -302,18 +324,27 @@ fun AdaptiveDesignSurface(
         SurfaceTone.ERROR_CONTAINER -> cs.onErrorContainer
     }
 
-    val renderTrueGlass = style == DesignStyle.LIQUID_GLASS && (isFloatingChrome || useLiveContentBackdrop)
+    val renderTrueGlass = style == DesignStyle.LIQUID_GLASS
 
     if (renderTrueGlass) {
-        // Real GPU-blurred & AGSL-refracted Liquid Glass strictly for floating chrome, top bars, sheets & controls
+        // Real GPU-blurred & AGSL-refracted Liquid Glass (floating chrome samples live content; cards sample pre-blurred ambient layer at 120fps)
+        val isChromeGlass = isFloatingChrome || useLiveContentBackdrop
         val glassTint = when (tone) {
-            SurfaceTone.BASE -> if (isDark) cs.surfaceContainerLow.copy(alpha = 0.58f) else Color.White.copy(alpha = 0.62f)
-            SurfaceTone.ELEVATED -> if (isDark) cs.surfaceContainer.copy(alpha = 0.62f) else Color.White.copy(alpha = 0.72f)
-            SurfaceTone.SUBTLE -> if (isDark) cs.surfaceContainerLowest.copy(alpha = 0.46f) else Color.White.copy(alpha = 0.48f)
-            SurfaceTone.PRIMARY_CONTAINER -> cs.primaryContainer.copy(alpha = if (isDark) 0.58f else 0.66f)
-            SurfaceTone.SECONDARY_CONTAINER -> cs.secondaryContainer.copy(alpha = if (isDark) 0.56f else 0.66f)
-            SurfaceTone.TERTIARY_CONTAINER -> cs.tertiaryContainer.copy(alpha = if (isDark) 0.56f else 0.66f)
-            SurfaceTone.ERROR_CONTAINER -> cs.errorContainer.copy(alpha = if (isDark) 0.58f else 0.66f)
+            SurfaceTone.BASE -> if (isChromeGlass) {
+                if (isDark) cs.surfaceContainerLow.copy(alpha = 0.46f) else Color.White.copy(alpha = 0.52f)
+            } else {
+                if (isDark) cs.surfaceContainerLow.copy(alpha = 0.60f) else Color.White.copy(alpha = 0.66f)
+            }
+            SurfaceTone.ELEVATED -> if (isChromeGlass) {
+                if (isDark) cs.surfaceContainer.copy(alpha = 0.52f) else Color.White.copy(alpha = 0.62f)
+            } else {
+                if (isDark) cs.surfaceContainer.copy(alpha = 0.66f) else Color.White.copy(alpha = 0.74f)
+            }
+            SurfaceTone.SUBTLE -> if (isDark) cs.surfaceContainerLowest.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.46f)
+            SurfaceTone.PRIMARY_CONTAINER -> cs.primaryContainer.copy(alpha = if (isDark) 0.56f else 0.66f)
+            SurfaceTone.SECONDARY_CONTAINER -> cs.secondaryContainer.copy(alpha = if (isDark) 0.54f else 0.64f)
+            SurfaceTone.TERTIARY_CONTAINER -> cs.tertiaryContainer.copy(alpha = if (isDark) 0.54f else 0.64f)
+            SurfaceTone.ERROR_CONTAINER -> cs.errorContainer.copy(alpha = if (isDark) 0.58f else 0.68f)
         }
 
         val scaleMod = if (onClick != null) Modifier.scale(pressScale) else Modifier
@@ -448,9 +479,10 @@ fun rememberExpressiveGroupedShape(
 
 /**
  * Dual-engine Segmented Control:
- * - M3 Expressive: clean tonal track with spring-animated primary indicator pill.
+ * - M3 Expressive: official connected [ToggleButton] group with bouncy corner morphing on selection.
  * - Apple Liquid Glass: real GPU-blurred glass capsule with a gliding specular crystal lens.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AdaptiveSegmentedControl(
     items: List<String>,
@@ -466,28 +498,66 @@ fun AdaptiveSegmentedControl(
     val isLiquidGlass = style == DesignStyle.LIQUID_GLASS
     val trackShape = RoundedCornerShape(50)
 
-    val containerModifier = if (isLiquidGlass) {
-        modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .liquidGlassBackdrop(
-                shape = trackShape,
-                tintColor = if (isDark) Color(0xFF141B22).copy(alpha = 0.56f) else Color.White.copy(alpha = 0.56f),
-                isDark = isDark,
-                useLiveContentBackdrop = false,
-                blurRadius = 22.dp,
-                refractionStrength = 12.dp,
-                chromaticDispersion = 2.0.dp,
-                bezelWidth = 16.dp,
-                lensZoom = 1.02f
-            )
-    } else {
-        modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .clip(trackShape)
-            .background(cs.surfaceContainerHigh)
+    if (!isLiquidGlass) {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items.forEachIndexed { index, label ->
+                val selected = index == selectedIndex
+                val shapes = when {
+                    items.size == 1 -> ToggleButtonDefaults.shapes()
+                    index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    index == items.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                }
+                ToggleButton(
+                    checked = selected,
+                    onCheckedChange = { if (it) onSelect(index) },
+                    shapes = shapes,
+                    colors = ToggleButtonDefaults.tonalToggleButtonColors(
+                        containerColor = cs.surfaceContainerHigh,
+                        contentColor = cs.onSurfaceVariant,
+                        checkedContainerColor = cs.primary,
+                        checkedContentColor = cs.onPrimary
+                    ),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(46.dp)
+                        .testTag("${testTagPrefix}_$index")
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        return
     }
+
+    val glassConfig = LocalLiquidGlassConfig.current
+    val containerModifier = modifier
+        .fillMaxWidth()
+        .height(48.dp)
+        .liquidGlassBackdrop(
+            shape = trackShape,
+            tintColor = if (isDark) cs.surfaceContainerLow.copy(alpha = 0.48f) else Color.White.copy(alpha = 0.54f),
+            isDark = isDark,
+            useLiveContentBackdrop = false,
+            blurRadius = 22.dp,
+            refractionStrength = 12.dp,
+            chromaticDispersion = 2.0.dp,
+            bezelWidth = 16.dp,
+            lensZoom = 1.02f
+        )
 
     Box(modifier = containerModifier) {
         BoxWithConstraints(
@@ -520,12 +590,13 @@ fun AdaptiveSegmentedControl(
                     .clip(RoundedCornerShape(50))
                     .then(
                         if (isLiquidGlass) {
+                            val specScale = if (glassConfig.specularEnabled) 1f else 0.25f
                             Modifier
                                 .background(
                                     if (isDark) {
                                         Brush.verticalGradient(
                                             listOf(
-                                                Color.White.copy(alpha = 0.24f),
+                                                Color.White.copy(alpha = 0.24f * (0.7f + 0.3f * specScale)),
                                                 Color.White.copy(alpha = 0.13f)
                                             )
                                         )
@@ -542,8 +613,8 @@ fun AdaptiveSegmentedControl(
                                     width = 0.85.dp,
                                     brush = Brush.linearGradient(
                                         listOf(
-                                            Color.White.copy(alpha = if (isDark) 0.52f else 1f),
-                                            Color.White.copy(alpha = if (isDark) 0.12f else 0.45f)
+                                            Color.White.copy(alpha = (if (isDark) 0.52f else 1f) * specScale),
+                                            Color.White.copy(alpha = (if (isDark) 0.12f else 0.45f) * specScale)
                                         )
                                     ),
                                     shape = RoundedCornerShape(50)
@@ -680,9 +751,10 @@ fun AdaptiveSearchField(
 
 /**
  * Dual-engine Hero Progress Indicator:
- * - M3 Expressive: Signature sinusoidal wavy active track + rounded flat remaining track + stop indicator dot.
+ * - M3 Expressive: official Material 3 Expressive [LinearWavyProgressIndicator].
  * - Apple Liquid Glass: Smooth translucent glass tube with glowing liquid gradient fill and specular highlight.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AdaptiveHeroProgressBar(
     progress: Float,
@@ -694,69 +766,16 @@ fun AdaptiveHeroProgressBar(
     val clamped = progress.coerceIn(0.02f, 1f)
 
     if (style == DesignStyle.M3_EXPRESSIVE) {
-        val infiniteTransition = rememberInfiniteTransition(label = "m3eWavePhase")
-        val phase by infiniteTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = (2f * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart
-            ),
-            label = "m3eWaveOffset"
-        )
-
-        Canvas(
+        LinearWavyProgressIndicator(
+            progress = { clamped },
             modifier = modifier
                 .fillMaxWidth()
-                .height(12.dp)
-        ) {
-            if (size.width < 4f || size.height < 1f) return@Canvas
-            val midY = size.height / 2f
-            val strokePx = 3.2.dp.toPx()
-            val maxEndX = (size.width - strokePx).coerceAtLeast(strokePx)
-            val activeEndX = (size.width * clamped).coerceIn(strokePx, maxEndX)
-            val gapPx = 6.dp.toPx()
-
-            if (activeEndX + gapPx < size.width - strokePx) {
-                drawLine(
-                    color = trackColor,
-                    start = Offset(activeEndX + gapPx, midY),
-                    end = Offset(size.width - strokePx, midY),
-                    strokeWidth = strokePx,
-                    cap = StrokeCap.Round
-                )
-            }
-
-            val amplitude = 2.6.dp.toPx()
-            val wavelength = 22.dp.toPx()
-            val wavePath = Path()
-            val stepPx = 2f
-            var x = strokePx
-            var first = true
-            while (x <= activeEndX) {
-                val angle = (x / wavelength) * (2f * PI.toFloat()) - phase
-                val edgeFade = ((activeEndX - x) / 14f).coerceIn(0f, 1f)
-                val y = midY + sin(angle) * amplitude * edgeFade
-                if (first) {
-                    wavePath.moveTo(x, y)
-                    first = false
-                } else {
-                    wavePath.lineTo(x, y)
-                }
-                x += stepPx
-            }
-            drawPath(
-                path = wavePath,
-                color = activeColor,
-                style = Stroke(width = strokePx, cap = StrokeCap.Round)
-            )
-
-            drawCircle(
-                color = activeColor.copy(alpha = 0.85f),
-                radius = 2.2.dp.toPx(),
-                center = Offset(size.width - strokePx, midY)
-            )
-        }
+                .height(14.dp),
+            color = activeColor,
+            trackColor = trackColor,
+            wavelength = 24.dp,
+            waveSpeed = 14.dp
+        )
     } else {
         Canvas(
             modifier = modifier
@@ -832,16 +851,14 @@ fun DesignStylePreviewCard(
                     .background(
                         if (isGlassCard) {
                             Brush.linearGradient(
-                                colors = if (isDark) {
-                                    listOf(Color(0xFF0A1722), Color(0xFF172738), Color(0xFF0E2A27))
-                                } else {
-                                    listOf(Color(0xFFB5E4E8), Color(0xFFD5E6FA), Color(0xFFF3DFC0))
-                                }
+                                colors = listOf(
+                                    cs.primaryContainer.copy(alpha = if (isDark) 0.72f else 0.85f),
+                                    cs.secondaryContainer.copy(alpha = if (isDark) 0.72f else 0.85f),
+                                    cs.tertiaryContainer.copy(alpha = if (isDark) 0.75f else 0.88f)
+                                )
                             )
                         } else {
-                            SolidColor(
-                                if (isDark) M3EDarkBackground else M3ELightBackground
-                            )
+                            SolidColor(cs.background)
                         }
                     )
                     .padding(8.dp)
@@ -859,7 +876,7 @@ fun DesignStylePreviewCard(
                                 if (isGlassCard) {
                                     if (isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.72f)
                                 } else {
-                                    if (isDark) M3EDarkPrimaryContainer else M3ELightPrimary
+                                    if (isDark) cs.primaryContainer else cs.primary
                                 }
                             )
                             .then(
@@ -885,7 +902,7 @@ fun DesignStylePreviewCard(
                                     if (isGlassCard) {
                                         if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.58f)
                                     } else {
-                                        if (isDark) M3EDarkSurfaceContainerHigh else M3ELightSurfaceContainerHigh
+                                        cs.surfaceContainerHigh
                                     }
                                 )
                                 .then(
@@ -905,9 +922,9 @@ fun DesignStylePreviewCard(
                                 .clip(RoundedCornerShape(50))
                                 .background(
                                     if (isGlassCard) {
-                                        if (isDark) GlassDarkPrimary.copy(alpha = 0.50f) else Color.White.copy(alpha = 0.88f)
+                                        if (isDark) cs.primary.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.88f)
                                     } else {
-                                        if (isDark) M3EDarkSecondaryContainer else M3ELightSecondaryContainer
+                                        cs.secondaryContainer
                                     }
                                 )
                         )
@@ -957,9 +974,11 @@ fun DesignStylePreviewCard(
 fun adaptiveSheetContainerColor(): Color {
     val style = LocalDesignStyle.current
     val isDark = LocalIsDarkTheme.current
+    val frost = LocalLiquidGlassConfig.current.safeFrost
     val cs = MaterialTheme.colorScheme
     return if (style == DesignStyle.LIQUID_GLASS) {
-        if (isDark) cs.surfaceContainerLow.copy(alpha = 0.94f) else cs.surfaceContainerLowest.copy(alpha = 0.94f)
+        val alpha = (0.82f + 0.14f * frost).coerceIn(0.80f, 0.96f)
+        if (isDark) cs.surfaceContainerLow.copy(alpha = alpha) else cs.surfaceContainerLowest.copy(alpha = alpha)
     } else {
         cs.surfaceContainerLow
     }

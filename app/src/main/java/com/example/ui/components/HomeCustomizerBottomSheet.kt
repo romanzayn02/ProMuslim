@@ -46,11 +46,12 @@ import com.example.domain.localization.AppStrings
 import com.example.domain.model.HeroCardDensity
 import com.example.domain.model.HomeFeedSection
 import com.example.domain.model.HomeLayoutPreset
+import com.example.domain.model.HomeUiCustomization
 import com.example.domain.model.NavBarHideMode
 import com.example.ui.theme.AdaptiveDesignSurface
 import com.example.ui.theme.AdaptiveSearchField
 import com.example.ui.theme.AdaptiveSegmentedControl
-import com.example.ui.theme.AdaptiveSheetDragHandle
+import com.example.ui.theme.AdaptiveSheetCloseButton
 import com.example.ui.theme.AdaptiveSlider
 import com.example.ui.theme.AdaptiveSwitch
 import com.example.ui.theme.LocalAppLanguage
@@ -81,7 +82,8 @@ fun HomeCustomizerBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        dragHandle = { AdaptiveSheetDragHandle() },
+        sheetGesturesEnabled = false,
+        dragHandle = null,
         containerColor = adaptiveSheetContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
@@ -89,7 +91,7 @@ fun HomeCustomizerBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("home_customizer_sheet"),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Header + Search + Presets
@@ -136,6 +138,8 @@ fun HomeCustomizerBottomSheet(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(AppStrings.tr(lang, "রিসেট", "Reset"))
                         }
+                        Spacer(modifier = Modifier.width(6.dp))
+                        AdaptiveSheetCloseButton(onClick = onDismiss)
                     }
 
                     AdaptiveSearchField(
@@ -146,13 +150,16 @@ fun HomeCustomizerBottomSheet(
                     )
 
                     if (searchQuery.isBlank()) {
-                        HomeLayoutPresetsRow(callbacks = callbacks)
+                        HomeLayoutPresetsRow(
+                            callbacks = callbacks,
+                            currentHomeUi = settings.homeUi
+                        )
                     }
                 }
             }
 
             // 1. Feed Sections Visibility & Hold-to-Drag Custom Order (includes Qibla under Prayers)
-            val showReorderSection = matchesQuery("section order reorder drag ramadan prayer qibla compass amal streak period nafl quran reflection") ||
+            val showReorderSection = matchesQuery("section order reorder drag ramadan prayer qibla compass amal streak period nafl quran reflection সেকশন ক্রমবিন্যাস রমজান নামাজ কিবলা কম্পাস আমল স্ট্রিক পিরিয়ড নফল কুরআন বাণী") ||
                 HomeFeedSection.entries.any { matchesQuery(it.titleBn, it.titleEn, it.subtitleBn, it.subtitleEn) }
             if (showReorderSection) {
                 item {
@@ -170,7 +177,7 @@ fun HomeCustomizerBottomSheet(
             }
 
             // 2. Top Bar & Navigation Bar Patches
-            val showTopNavCard = matchesQuery("top bar header date location language theme alerts navigation floating dock hide collapse scroll")
+            val showTopNavCard = matchesQuery("top bar header date location language theme alerts navigation floating dock hide collapse scroll টপ বার তারিখ লোকেশন ভাষা থিম এলার্ট নেভিগেশন ফ্লোটিং ডক")
             if (showTopNavCard) {
                 item {
                     CustomizerGroupCard(
@@ -187,7 +194,7 @@ fun HomeCustomizerBottomSheet(
             }
 
             // 3. Hero Card Modular Controls
-            val showHeroCustomizer = matchesQuery("hero card countdown timer progress mosque background method badge makruh sahri iftar sunrise sunset density font scale")
+            val showHeroCustomizer = matchesQuery("hero card countdown timer progress mosque background method badge makruh sahri iftar sunrise sunset density font scale হিরো কার্ড কাউন্টডাউন প্রোগ্রেস মসজিদ ছবি ব্যাজ মাকরূহ সাহরি ইফতার সূর্যোদয় সূর্যাস্ত ফন্ট সাইজ")
             if (showHeroCustomizer) {
                 item {
                     CustomizerGroupCard(
@@ -203,7 +210,7 @@ fun HomeCustomizerBottomSheet(
             }
 
             // 4. Prayer Cards & Geometry
-            val showCardStyle = matchesQuery("prayer cards heading dot arabic highlight checkmark makruh corner radius spacing gap")
+            val showCardStyle = matchesQuery("prayer cards heading dot arabic highlight checkmark makruh corner radius spacing gap ওয়াক্ত কার্ড শিরোনাম আরবি হাইলাইট টিক মাকরূহ কর্নার ফাঁক")
             if (showCardStyle) {
                 item {
                     CustomizerGroupCard(
@@ -224,7 +231,8 @@ fun HomeCustomizerBottomSheet(
 @Composable
 fun HomeLayoutPresetsRow(
     callbacks: HomeCustomizerUiCallbacks,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    currentHomeUi: HomeUiCustomization? = null
 ) {
     val lang = LocalAppLanguage.current
     Row(
@@ -234,7 +242,15 @@ fun HomeLayoutPresetsRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         HomeLayoutPreset.entries.forEach { preset ->
-            AssistChip(
+            val presetTarget = HomeUiCustomization.forPreset(preset)
+            val isSelected = currentHomeUi != null &&
+                currentHomeUi.copy(
+                    sectionOrder = presetTarget.sectionOrder,
+                    useFloatingNavBar = presetTarget.useFloatingNavBar,
+                    navBarHideMode = presetTarget.navBarHideMode
+                ) == presetTarget
+            FilterChip(
+                selected = isSelected,
                 onClick = { callbacks.onApplyPreset(preset) },
                 label = { Text(preset.label(lang), fontWeight = FontWeight.SemiBold) },
                 modifier = Modifier.testTag("home_preset_${preset.id.lowercase()}")
@@ -354,10 +370,19 @@ fun HomeHeroCardControls(
         )
         AdaptiveSlider(
             value = homeUi.heroFontScale,
-            onValueChange = { s -> callbacks.onUpdateHomeUi { it.copy(heroFontScale = s) } },
+            onValueChange = { s ->
+                val snapped = ((s * 100f).roundToInt() / 100f).coerceIn(0.85f, 1.25f)
+                if (kotlin.math.abs(snapped - homeUi.heroFontScale) >= 0.005f) {
+                    callbacks.onUpdateHomeUi { it.copy(heroFontScale = snapped) }
+                }
+            },
             valueRange = 0.85f..1.25f,
             modifier = Modifier.testTag("slider_hero_font_scale")
         )
+
+        CustomizerSwitch("নিষিদ্ধ সময়ের সতর্কতা দেখান", "Show Forbidden Time Banner on Hero", settings.showForbiddenOnHome, "custom_show_forbidden") { v ->
+            callbacks.onSetShowForbiddenOnHome(v)
+        }
 
         CustomizerSwitch("মসজিদের ব্যাকগ্রাউন্ড ছবি", "Show Mosque Backdrop Artwork", homeUi.showHeroBackgroundArt, "custom_hero_bg") { v ->
             callbacks.onUpdateHomeUi { it.copy(showHeroBackgroundArt = v) }
@@ -448,7 +473,12 @@ fun HomePrayerCardsAndGeometryControls(
     )
     AdaptiveSlider(
         value = homeUi.cardCornerRadiusDp.toFloat(),
-        onValueChange = { r -> callbacks.onUpdateHomeUi { it.copy(cardCornerRadiusDp = r.roundToInt()) } },
+        onValueChange = { r ->
+            val snapped = r.roundToInt().coerceIn(8, 28)
+            if (snapped != homeUi.cardCornerRadiusDp) {
+                callbacks.onUpdateHomeUi { it.copy(cardCornerRadiusDp = snapped) }
+            }
+        },
         valueRange = 8f..28f,
         modifier = Modifier.testTag("slider_card_radius")
     )
@@ -462,7 +492,12 @@ fun HomePrayerCardsAndGeometryControls(
     )
     AdaptiveSlider(
         value = homeUi.prayerCardSpacingDp.toFloat(),
-        onValueChange = { g -> callbacks.onUpdateHomeUi { it.copy(prayerCardSpacingDp = g.roundToInt()) } },
+        onValueChange = { g ->
+            val snapped = g.roundToInt().coerceIn(4, 14)
+            if (snapped != homeUi.prayerCardSpacingDp) {
+                callbacks.onUpdateHomeUi { it.copy(prayerCardSpacingDp = snapped) }
+            }
+        },
         valueRange = 4f..14f,
         modifier = Modifier.testTag("slider_prayer_gap")
     )
@@ -476,7 +511,12 @@ fun HomePrayerCardsAndGeometryControls(
     )
     AdaptiveSlider(
         value = homeUi.sectionSpacingDp.toFloat(),
-        onValueChange = { g -> callbacks.onUpdateHomeUi { it.copy(sectionSpacingDp = g.roundToInt()) } },
+        onValueChange = { g ->
+            val snapped = g.roundToInt().coerceIn(4, 18)
+            if (snapped != homeUi.sectionSpacingDp) {
+                callbacks.onUpdateHomeUi { it.copy(sectionSpacingDp = snapped) }
+            }
+        },
         valueRange = 4f..18f,
         modifier = Modifier.testTag("slider_section_gap")
     )

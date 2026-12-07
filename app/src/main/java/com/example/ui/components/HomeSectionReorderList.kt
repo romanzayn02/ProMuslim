@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -67,6 +68,8 @@ fun ReorderableHomeFeedSectionsList(
 ) {
     val lang = LocalAppLanguage.current
     val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val itemGapPx = with(density) { 8.dp.toPx() }
     val homeUi = settings.homeUi
 
     var localOrder by remember { mutableStateOf(homeUi.sectionOrder) }
@@ -96,27 +99,27 @@ fun ReorderableHomeFeedSectionsList(
         val currentIdx = localOrder.indexOf(active)
         if (currentIdx == -1) return
 
-        // Move down while offset exceeds half of the next item's height
+        // Move down while offset exceeds half of the next item's height + gap
         if (dragOffsetY > 0f && currentIdx < localOrder.lastIndex) {
             val nextItem = localOrder[currentIdx + 1]
-            val nextHeight = (itemHeights[nextItem] ?: 160).coerceAtLeast(80)
-            if (dragOffsetY > nextHeight * 0.52f) {
+            val nextStepPx = (itemHeights[nextItem] ?: 160).coerceAtLeast(80) + itemGapPx
+            if (dragOffsetY > nextStepPx * 0.52f) {
                 val updated = localOrder.toMutableList()
                 updated[currentIdx] = nextItem
                 updated[currentIdx + 1] = active
                 localOrder = updated
-                dragOffsetY -= nextHeight.toFloat()
+                dragOffsetY -= nextStepPx
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }
         } else if (dragOffsetY < 0f && currentIdx > 0) {
             val prevItem = localOrder[currentIdx - 1]
-            val prevHeight = (itemHeights[prevItem] ?: 160).coerceAtLeast(80)
-            if (dragOffsetY < -prevHeight * 0.52f) {
+            val prevStepPx = (itemHeights[prevItem] ?: 160).coerceAtLeast(80) + itemGapPx
+            if (dragOffsetY < -prevStepPx * 0.52f) {
                 val updated = localOrder.toMutableList()
                 updated[currentIdx] = prevItem
                 updated[currentIdx - 1] = active
                 localOrder = updated
-                dragOffsetY += prevHeight.toFloat()
+                dragOffsetY += prevStepPx
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }
         }

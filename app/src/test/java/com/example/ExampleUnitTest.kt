@@ -116,7 +116,7 @@ class ExampleUnitTest {
         assertEquals("11:51 – 15:35", "${waqtsByPrayer.getValue(PrayerName.DHUHR).startFormatted} – ${waqtsByPrayer.getValue(PrayerName.DHUHR).endFormatted}")
         assertEquals("15:36 – 17:11", "${waqtsByPrayer.getValue(PrayerName.ASR).startFormatted} – ${waqtsByPrayer.getValue(PrayerName.ASR).endFormatted}")
         assertEquals("17:12 – 18:31", "${waqtsByPrayer.getValue(PrayerName.MAGHRIB).startFormatted} – ${waqtsByPrayer.getValue(PrayerName.MAGHRIB).endFormatted}")
-        assertEquals("18:32 – 05:00", "${waqtsByPrayer.getValue(PrayerName.ISHA).startFormatted} – ${waqtsByPrayer.getValue(PrayerName.ISHA).endFormatted}")
+        assertEquals("18:32 – 05:01", "${waqtsByPrayer.getValue(PrayerName.ISHA).startFormatted} – ${waqtsByPrayer.getValue(PrayerName.ISHA).endFormatted}")
         assertNull(duhaSchedule.activeWaqtMakruhLabelBn)
     }
 
@@ -181,7 +181,7 @@ class ExampleUnitTest {
         val asrCardProper = properModeSchedule.obligatoryWaqts.first { it.prayer == PrayerName.ASR }
         val ishaCardProper = properModeSchedule.obligatoryWaqts.first { it.prayer == PrayerName.ISHA }
 
-        // Proper mode excludes Asr Makruh (16:57–17:11) -> ends at 16:56, and Isha Makruh (23:07–05:00) -> ends at 23:06
+        // Proper mode excludes Asr Makruh (16:57–17:11) -> ends at 16:56, and Isha Makruh (23:07–05:01) -> ends at 23:06
         assertEquals("15:36", asrCardProper.startFormatted)
         assertEquals("16:56", asrCardProper.endFormatted)
         assertEquals("16:57 – 17:11", asrCardProper.makruhWindowFormatted)
@@ -193,8 +193,8 @@ class ExampleUnitTest {
 
         assertEquals("18:32", ishaCardProper.startFormatted)
         assertEquals("23:06", ishaCardProper.endFormatted)
-        assertEquals("23:07 – 05:00", ishaCardProper.makruhWindowFormatted)
-        assertEquals("05:00", ishaCardProper.fullEndFormatted)
+        assertEquals("23:07 – 05:01", ishaCardProper.makruhWindowFormatted)
+        assertEquals("05:01", ishaCardProper.fullEndFormatted)
 
         // 2. During Isha Makruh window (23:30)
         val duringIshaMakruh = Calendar.getInstance(tz).apply {

@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,6 +48,7 @@ import com.example.data.local.SurahCatalog
 import com.example.domain.localization.AppStrings
 import com.example.domain.model.AppLanguage
 import com.example.domain.model.DesignStyle
+import com.example.ui.theme.AdaptiveLoadingIndicator
 import com.example.ui.theme.LocalAppLanguage
 import com.example.ui.theme.LocalDesignStyle
 import com.example.ui.theme.LocalIsDarkTheme
@@ -174,9 +174,8 @@ fun QuranBackgroundMiniPlayer(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     if (audioState.isBuffering) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.2.dp,
+                        AdaptiveLoadingIndicator(
+                            modifier = Modifier.size(20.dp),
                             color = accentColor
                         )
                     } else {

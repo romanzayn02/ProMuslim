@@ -292,10 +292,10 @@ object SolarPrayerCalculator {
         val prevCal = (nowCal.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -1) }
         val nextCal = (nowCal.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) }
 
-        // Keep the displayed 24-hour cycle cohesive with today's Fajr/Maghrib/Isha cards on screen
-        val nextFajrStart = epochOnDay(nextCal, rawTimings24h, PrayerName.FAJR)
-        val prevIshaStart = epochOnDay(prevCal, rawTimings24h, PrayerName.ISHA)
-        val prevMaghribStart = epochOnDay(prevCal, rawTimings24h, PrayerName.MAGHRIB)
+        // Keep the displayed 24-hour cycle cohesive with yesterday's/today's/tomorrow's actual solar day timings
+        val nextFajrStart = epochOnDay(nextCal, nextDayTimings24h ?: rawTimings24h, PrayerName.FAJR)
+        val prevIshaStart = epochOnDay(prevCal, prevDayTimings24h ?: rawTimings24h, PrayerName.ISHA)
+        val prevMaghribStart = epochOnDay(prevCal, prevDayTimings24h ?: rawTimings24h, PrayerName.MAGHRIB)
 
         val forbMins = forbiddenBufferMinutes.coerceIn(10, 23)
         // Sunrise forbidden runs [sunriseStart, sunriseForbiddenBoundary)

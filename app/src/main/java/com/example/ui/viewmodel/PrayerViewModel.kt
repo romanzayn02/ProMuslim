@@ -40,7 +40,9 @@ import com.example.domain.model.PrayerName
 import com.example.domain.model.RamadanDayScheduleItem
 import com.example.domain.model.AppColorPalette
 import com.example.domain.model.DesignStyle
+import com.example.domain.model.WidgetBackgroundStyle
 import com.example.domain.model.ThemePreference
+import com.example.ui.theme.PrayerAtmosphere
 import com.example.widget.PrayerWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -108,6 +110,7 @@ data class HomeCustomizerUiCallbacks(
     val onResetDefaults: () -> Unit = {},
     val onSetShowNaflOnHome: (Boolean) -> Unit = {},
     val onSetShowTrackerOnHome: (Boolean) -> Unit = {},
+    val onSetShowForbiddenOnHome: (Boolean) -> Unit = {},
     val onSetDesignStyle: (DesignStyle) -> Unit = {}
 )
 
@@ -232,6 +235,7 @@ class PrayerViewModel(
         onResetDefaults = ::resetHomeUiCustomization,
         onSetShowNaflOnHome = ::setShowNaflOnHome,
         onSetShowTrackerOnHome = ::setShowTrackerOnHome,
+        onSetShowForbiddenOnHome = ::setShowForbiddenOnHome,
         onSetDesignStyle = ::setDesignStyle
     )
 
@@ -382,7 +386,11 @@ class PrayerViewModel(
                 completedIds = completedForRecordDate,
                 nowMillis = now
             )
-            activeCountdownTargetMillis = liveSchedule.countdownTargetMillis
+            activeCountdownTargetMillis = if (liveSchedule.isViewingToday) {
+                liveSchedule.countdownTargetMillis
+            } else {
+                Long.MAX_VALUE
+            }
             val countdownStr = formatHmsCountdown(liveSchedule.countdownTargetMillis, now)
             val ramadanCountdownStr = liveSchedule.ramadanTargetEpochMillis?.let { target ->
                 formatHmsCountdown(target, now)
@@ -418,6 +426,26 @@ class PrayerViewModel(
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = PrayerDashboardUiState()
     )
+
+    val activeAtmosphereState: StateFlow<PrayerAtmosphere> = uiState
+        .map { state ->
+            val schedule = (state.scheduleState as? ScheduleLoadState.Ready)?.schedule
+            val activePrayer = when {
+                schedule == null -> PrayerName.ISHA
+                schedule.activeRunningWaqt != null -> schedule.activeRunningWaqt.prayer
+                schedule.activeForbiddenSlot?.id == "SUNRISE_FORBIDDEN" -> PrayerName.SUNRISE
+                schedule.activeForbiddenSlot?.id == "ZAWAL" -> PrayerName.DHUHR
+                schedule.heroStatusTitleEn.contains("Duha", ignoreCase = true) -> PrayerName.SUNRISE
+                else -> PrayerName.ISHA
+            }
+            PrayerAtmosphere.fromActivePrayer(activePrayer)
+        }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = PrayerAtmosphere.ISHA_NIGHT
+        )
 
     init {
         viewModelScope.launch {
@@ -566,7 +594,7 @@ class PrayerViewModel(
         viewModelScope.launch {
             _alarmBoundaryTick.collect { tick ->
                 if (tick > 0) {
-                    refreshNextAlertSummaryDisplayOnly(uiState.value.settings)
+                    refreshNextAlertSummaryDisplayOnly(settingsState.value)
                 }
             }
         }
@@ -649,7 +677,7 @@ class PrayerViewModel(
 
     fun refreshAlertScheduleNow() {
         viewModelScope.launch {
-            syncAndPublishNextAlertSummary(uiState.value.settings)
+            syncAndPublishNextAlertSummary(settingsState.value)
         }
     }
 
@@ -671,7 +699,7 @@ class PrayerViewModel(
     }
 
     fun togglePrayerCompleted(prayer: PrayerName, currentlyCompleted: Boolean) {
-        val cityTz = uiState.value.settings.location.resolveTimeZone()
+        val cityTz = settingsState.value.location.resolveTimeZone()
         val fallbackTodayIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
             timeZone = cityTz
         }.format(Date(_nowMillis.value))
@@ -734,11 +762,11 @@ class PrayerViewModel(
 
     fun setExcuseDayForDate(dateIso: String, isExcused: Boolean) {
         viewModelScope.launch {
-            val hijriOffset = uiState.value.settings.hijriDayOffset
+            val hijriOffset = settingsState.value.hijriDayOffset
             val isRamadan = isDateIsoInRamadan(dateIso, hijriOffset)
             repository.setExcuseDay(dateIso, isExcused, isRamadan)
             // If user explicitly unmarks today while active mode is ON, turn off ongoing mode so it stays unmarked
-            if (!isExcused && dateIso == uiState.value.todayDateIso && uiState.value.settings.isPeriodModeActive) {
+            if (!isExcused && dateIso == uiState.value.todayDateIso && settingsState.value.isPeriodModeActive) {
                 prefs.setPeriodModeActive(false)
             }
         }
@@ -747,19 +775,19 @@ class PrayerViewModel(
     fun setPeriodModeActive(active: Boolean) {
         viewModelScope.launch {
             prefs.setPeriodModeActive(active)
-            val cityTz = uiState.value.settings.location.resolveTimeZone()
+            val cityTz = settingsState.value.location.resolveTimeZone()
             val todayIso = uiState.value.todayDateIso.ifBlank {
                 SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = cityTz }.format(Date())
             }
             if (active) {
-                val isRamadan = isDateIsoInRamadan(todayIso, uiState.value.settings.hijriDayOffset)
+                val isRamadan = isDateIsoInRamadan(todayIso, settingsState.value.hijriDayOffset)
                 repository.setExcuseDay(todayIso, true, isRamadan)
             }
         }
     }
 
     private fun isDateIsoInRamadan(dateIso: String, hijriOffset: Int): Boolean {
-        val tz = uiState.value.settings.location.resolveTimeZone()
+        val tz = settingsState.value.location.resolveTimeZone()
         val cal = Calendar.getInstance(tz).apply {
             val parsed = runCatching {
                 SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = tz }.parse(dateIso)
@@ -770,7 +798,7 @@ class PrayerViewModel(
     }
 
     fun toggleLanguage() {
-        val current = uiState.value.settings.appLanguage
+        val current = settingsState.value.appLanguage
         val next = if (current == AppLanguage.BANGLA) AppLanguage.ENGLISH else AppLanguage.BANGLA
         setLanguage(next)
     }
@@ -840,6 +868,16 @@ class PrayerViewModel(
 
     fun setDesignStyle(style: DesignStyle) {
         viewModelScope.launch { prefs.setDesignStyle(style) }
+    }
+
+    fun setWidgetBackgroundStyle(style: WidgetBackgroundStyle) {
+        viewModelScope.launch {
+            prefs.setWidgetBackgroundStyle(style)
+            PrayerWidgetProvider.refreshAllWidgets(
+                appContext,
+                preloadedSettings = settingsState.value.copy(widgetBackgroundStyle = style)
+            )
+        }
     }
 
     fun setColorPalette(palette: AppColorPalette) {
@@ -955,7 +993,7 @@ class PrayerViewModel(
         viewModelScope.launch {
             _isDetectingGps.value = true
             _locationMessage.value = null
-            val lang = uiState.value.settings.appLanguage
+            val lang = settingsState.value.appLanguage
             val locationServicesEnabled =
                 com.example.data.permissions.AppPermissionsHelper.isDeviceLocationEnabled(appContext)
             _isDeviceLocationOff.value = !locationServicesEnabled
@@ -1000,7 +1038,7 @@ class PrayerViewModel(
     }
 
     fun onLocationPermissionDenied() {
-        val lang = uiState.value.settings.appLanguage
+        val lang = settingsState.value.appLanguage
         _locationMessage.value = if (lang == AppLanguage.BANGLA) {
             "লোকেশন অনুমতি দেওয়া হয়নি। নিচের তালিকা থেকে আপনার জেলা বা এলাকা খুঁজুন।"
         } else {
@@ -1053,7 +1091,7 @@ class PrayerViewModel(
 
     fun importCustomAlertAudioUri(uri: Uri) {
         viewModelScope.launch {
-            val lang = uiState.value.settings.appLanguage
+            val lang = settingsState.value.appLanguage
             PrayerSoundSynthesizer.importCustomAlertAudio(appContext, uri)
                 .onSuccess { (path, displayName) ->
                     prefs.updateCustomAlertAudio(path, displayName)
@@ -1166,7 +1204,7 @@ class PrayerViewModel(
     }
 
     fun previewCurrentAlertSound() {
-        val alerts = uiState.value.settings.prayerAlerts
+        val alerts = settingsState.value.prayerAlerts
         val (sampleTarget, _) = resolveSampleTargetAndWindow()
         PrayerAlertPlaybackService.stopActiveAlert(appContext, dismissNotification = true)
         PrayerTonePreviewPlayer.preview(
@@ -1187,7 +1225,7 @@ class PrayerViewModel(
 
     fun triggerTestWaqtAlert() {
         val (testTarget, window) = resolveSampleTargetAndWindow()
-        val configuredOffset = uiState.value.settings.prayerAlerts.offsetMinutes(testTarget)
+        val configuredOffset = settingsState.value.prayerAlerts.offsetMinutes(testTarget)
         PrayerTonePreviewPlayer.stop()
         PrayerAlertPlaybackService.triggerWaqtAlert(
             context = appContext,
@@ -1201,7 +1239,7 @@ class PrayerViewModel(
 
     fun previewFullScreenWaqtAlert() {
         val (testTarget, window) = resolveSampleTargetAndWindow()
-        val configuredOffset = uiState.value.settings.prayerAlerts.offsetMinutes(testTarget)
+        val configuredOffset = settingsState.value.prayerAlerts.offsetMinutes(testTarget)
         PrayerTonePreviewPlayer.stop()
         PrayerAlertPlaybackService.triggerWaqtAlert(
             context = appContext,
@@ -1214,7 +1252,7 @@ class PrayerViewModel(
     }
 
     fun scheduleTenSecondLockScreenTest() {
-        val settings = uiState.value.settings
+        val settings = settingsState.value
         val (testTarget, window) = resolveSampleTargetAndWindow()
         val configuredOffset = settings.prayerAlerts.offsetMinutes(testTarget)
         PrayerTonePreviewPlayer.stop()

@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -26,6 +27,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -61,6 +63,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -89,6 +92,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -124,6 +128,7 @@ import com.example.ui.theme.AtmosphereBackdrop
 import com.example.ui.theme.LocalAppLanguage
 import com.example.ui.theme.LocalDesignStyle
 import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalLiquidGlassContentBackdrop
 import com.example.ui.theme.PrayerAtmosphere
 import com.example.ui.theme.ProMuslimMotion
@@ -260,8 +265,9 @@ fun ProMuslimAppShell(
 
     val isLiquidGlass = designStyle == DesignStyle.LIQUID_GLASS
     val contentBackdropState = rememberLiquidGlassBackdropState()
+    val activeAtmosphere by prayerViewModel.activeAtmosphereState.collectAsStateWithLifecycle()
 
-    AtmosphereBackdrop(atmosphere = PrayerAtmosphere.ISHA_NIGHT) {
+    AtmosphereBackdrop(atmosphere = activeAtmosphere) {
         CompositionLocalProvider(
             LocalLiquidGlassContentBackdrop provides contentBackdropState
         ) {
@@ -275,12 +281,33 @@ fun ProMuslimAppShell(
                             .windowInsetsPadding(WindowInsets.safeDrawing)
                     ) {
                         val railBg = if (isLiquidGlass) {
-                            if (isDarkTheme) Color(0xFF0A1015).copy(alpha = 0.72f) else Color.White.copy(alpha = 0.72f)
+                            Color.Transparent
                         } else {
                             MaterialTheme.colorScheme.surfaceContainerLow
                         }
+                        val railGlassModifier = if (isLiquidGlass) {
+                            val railTint = if (isDarkTheme) {
+                                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.62f)
+                            } else {
+                                Color.White.copy(alpha = 0.68f)
+                            }
+                            Modifier.liquidGlassBackdrop(
+                                shape = RectangleShape,
+                                tintColor = railTint,
+                                isDark = isDarkTheme,
+                                useLiveContentBackdrop = false,
+                                blurRadius = 22.dp,
+                                refractionStrength = 8.dp,
+                                chromaticDispersion = 1.5.dp
+                            )
+                        } else {
+                            Modifier
+                        }
 
-                        NavigationRail(containerColor = railBg) {
+                        NavigationRail(
+                            containerColor = railBg,
+                            modifier = railGlassModifier
+                        ) {
                             destinations.forEach { dest ->
                                 val selected = currentTab == dest
                                 NavigationRailItem(
@@ -374,6 +401,10 @@ fun ProMuslimAppShell(
                             .windowInsetsPadding(WindowInsets.statusBars)
                     ) {
                         // Cached 120fps HorizontalPager with shared NestedScrollConnection for LastWave dock collapse
+                        val effectiveCollapsed = navBarHideMode != NavBarHideMode.ALWAYS_VISIBLE && isDockCollapsed
+                        val hasLiveGlassChromeVisible = showBackgroundMiniPlayer ||
+                            !(navBarHideMode == NavBarHideMode.AUTO_HIDE && effectiveCollapsed)
+
                         HorizontalPager(
                             state = pagerState,
                             beyondViewportPageCount = 1,
@@ -383,7 +414,7 @@ fun ProMuslimAppShell(
                                 .nestedScroll(dockNestedScrollConnection)
                                 .captureLiquidGlassBackdrop(
                                     state = contentBackdropState,
-                                    enabled = isLiquidGlass && !isAnySubScreenOpen,
+                                    enabled = isLiquidGlass && !isAnySubScreenOpen && hasLiveGlassChromeVisible,
                                     captureFrozen = pagerState.isScrollInProgress
                                 )
                         ) { pageIndex ->
@@ -414,7 +445,6 @@ fun ProMuslimAppShell(
                         }
 
                         // Configurable Bottom Dock (Auto-Collapse / Auto-Hide on Scroll / Always Visible)
-                        val effectiveCollapsed = navBarHideMode != NavBarHideMode.ALWAYS_VISIBLE && isDockCollapsed
                         AnimatedVisibility(
                             visible = !isAnySubScreenOpen && !isImeVisible,
                             enter = slideInVertically(ProMuslimMotion.intOffsetExpressive) { it } + fadeIn(tween(180)),
@@ -423,11 +453,12 @@ fun ProMuslimAppShell(
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth()
                         ) {
-                            if (settings.homeUi.useFloatingNavBar && navBarHideMode != NavBarHideMode.AUTO_HIDE) {
+                            if (navBarHideMode != NavBarHideMode.AUTO_HIDE) {
                                 LastWaveMorphingBottomDock(
                                     currentTab = currentTab,
                                     lang = lang,
                                     designStyle = designStyle,
+                                    useFloatingNavBar = settings.homeUi.useFloatingNavBar,
                                     isCollapsed = effectiveCollapsed,
                                     showMiniPlayer = showBackgroundMiniPlayer,
                                     audioState = quranState.audioState,
@@ -608,6 +639,7 @@ private fun LastWaveMorphingBottomDock(
     currentTab: TopLevelDestination,
     lang: AppLanguage,
     designStyle: DesignStyle,
+    useFloatingNavBar: Boolean,
     isCollapsed: Boolean,
     showMiniPlayer: Boolean,
     audioState: com.example.data.audio.AudioPlaybackState,
@@ -634,10 +666,7 @@ private fun LastWaveMorphingBottomDock(
                 animationSpec = tween(140)
             ))
         },
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+        modifier = Modifier.fillMaxWidth(),
         label = "lastWaveBottomDockMorph"
     ) { collapsed ->
         if (collapsed) {
@@ -645,6 +674,8 @@ private fun LastWaveMorphingBottomDock(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
                     .widthIn(max = 480.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -674,10 +705,13 @@ private fun LastWaveMorphingBottomDock(
                     )
                 }
             }
-        } else {
+        } else if (useFloatingNavBar) {
             // Expanded LastWave Stack: Mini-Player stacked cleanly above full floating pill nav bar
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -714,6 +748,38 @@ private fun LastWaveMorphingBottomDock(
                         onSelectTab = onSelectTab
                     )
                 }
+            }
+        } else {
+            // Expanded Docked Bar Stack: Mini-Player padded, full-width docked bar anchored at bottom edge
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AnimatedVisibility(
+                    visible = showMiniPlayer,
+                    enter = slideInVertically(ProMuslimMotion.intOffsetExpressive) { it / 2 } + fadeIn(),
+                    exit = slideOutVertically(ProMuslimMotion.intOffsetExpressive) { it / 2 } + fadeOut(),
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                ) {
+                    QuranBackgroundMiniPlayer(
+                        audioState = audioState,
+                        compactMode = false,
+                        onOpenActiveSurah = onOpenActiveSurah,
+                        onTogglePauseResume = onTogglePauseResume,
+                        onSkipPrevious = onSkipPrevious,
+                        onSkipNext = onSkipNext,
+                        onStop = onStopAudio
+                    )
+                }
+
+                DockedCompactNavigationBar(
+                    currentTab = currentTab,
+                    lang = lang,
+                    accountPhotoUrl = accountPhotoUrl,
+                    accountDisplayName = accountDisplayName,
+                    onSelectTab = onSelectTab
+                )
             }
         }
     }
@@ -925,6 +991,7 @@ private fun TabPageSlot(
                 onResetAllMinuteOffsets = prayerViewModel::resetAllMinuteOffsets,
                 onSetThemePreference = prayerViewModel::setThemePreference,
                 onSetDesignStyle = prayerViewModel::setDesignStyle,
+                onSetWidgetBackgroundStyle = prayerViewModel::setWidgetBackgroundStyle,
                 onSetColorPalette = prayerViewModel::setColorPalette,
                 onOpenLiquidGlassStudio = onOpenLiquidGlassStudio,
                 onOpenQiblaCompass = onOpenQiblaCompass,
@@ -953,6 +1020,7 @@ private fun TabPageSlot(
  * Sculpted tonal container with bouncy spring active accent capsule (icon + label)
  * and icon-only inactive destinations plus smooth horizontal drag-to-scrub.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun M3ExpressiveFloatingDock(
     currentTab: TopLevelDestination,
@@ -963,6 +1031,7 @@ private fun M3ExpressiveFloatingDock(
     modifier: Modifier = Modifier
 ) {
     val cs = MaterialTheme.colorScheme
+    val motionScheme = MaterialTheme.motionScheme
     val isDark = LocalIsDarkTheme.current
     val haptics = LocalHapticFeedback.current
     val destinations = TopLevelDestination.entries
@@ -1008,28 +1077,37 @@ private fun M3ExpressiveFloatingDock(
         ) {
             destinations.forEach { dest ->
                 val selected = currentTab == dest
+                val interactionSource = remember { MutableInteractionSource() }
+                val isPressed by interactionSource.collectIsPressedAsState()
                 val pillColor by animateColorAsState(
                     targetValue = if (selected) cs.primaryContainer else Color.Transparent,
-                    animationSpec = ProMuslimMotion.effectsSmooth(),
+                    animationSpec = motionScheme.fastEffectsSpec(),
                     label = "m3eNavPillBg_${dest.routeId}"
                 )
                 val contentColor by animateColorAsState(
                     targetValue = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
-                    animationSpec = ProMuslimMotion.effectsSmooth(),
+                    animationSpec = motionScheme.fastEffectsSpec(),
                     label = "m3eNavPillContent_${dest.routeId}"
                 )
                 val iconScale by animateFloatAsState(
-                    targetValue = if (selected) 1.07f else 1f,
-                    animationSpec = ProMuslimMotion.spatialFast(),
+                    targetValue = when {
+                        isPressed -> 0.92f
+                        selected -> 1.07f
+                        else -> 1f
+                    },
+                    animationSpec = motionScheme.fastSpatialSpec(),
                     label = "m3eNavIconScale_${dest.routeId}"
                 )
-
-                val interactionSource = remember { MutableInteractionSource() }
+                val itemCorner by animateDpAsState(
+                    targetValue = if (isPressed) 14.dp else 28.dp,
+                    animationSpec = motionScheme.fastSpatialSpec(),
+                    label = "m3eNavCorner_${dest.routeId}"
+                )
 
                 Box(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(28.dp))
+                        .clip(RoundedCornerShape(itemCorner))
                         .background(pillColor)
                         .clickable(
                             interactionSource = interactionSource,
@@ -1065,10 +1143,10 @@ private fun M3ExpressiveFloatingDock(
                         )
                         AnimatedVisibility(
                             visible = selected,
-                            enter = fadeIn() + expandHorizontally(
-                                animationSpec = ProMuslimMotion.spatialExpressive()
-                            ),
-                            exit = fadeOut() + shrinkHorizontally()
+                            enter = fadeIn(animationSpec = motionScheme.fastEffectsSpec()) +
+                                expandHorizontally(animationSpec = motionScheme.defaultSpatialSpec()),
+                            exit = fadeOut(animationSpec = motionScheme.fastEffectsSpec()) +
+                                shrinkHorizontally(animationSpec = motionScheme.fastSpatialSpec())
                         ) {
                             Text(
                                 text = dest.label(lang),
@@ -1101,6 +1179,7 @@ private fun LiquidGlassFloatingTabBar(
 ) {
     val cs = MaterialTheme.colorScheme
     val isDark = LocalIsDarkTheme.current
+    val glassConfig = LocalLiquidGlassConfig.current
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val destinations = TopLevelDestination.entries
@@ -1110,7 +1189,7 @@ private fun LiquidGlassFloatingTabBar(
 
     var isDragging by remember { mutableStateOf(false) }
     var dragLensOffsetPx by remember { mutableFloatStateOf(0f) }
-    var trackOriginInRoot by remember { mutableStateOf(Offset.Zero) }
+    val trackPosHolder = remember { object { var originInRoot = Offset.Zero; var heightPx = 0f } }
 
     val capsuleShape = RoundedCornerShape(38.dp)
     val capsuleTint = if (isDark) {
@@ -1150,7 +1229,8 @@ private fun LiquidGlassFloatingTabBar(
                 .padding(5.dp)
                 .onPlaced { coords ->
                     if (coords.isAttached) {
-                        trackOriginInRoot = coords.positionInRoot()
+                        trackPosHolder.originInRoot = coords.positionInRoot()
+                        trackPosHolder.heightPx = coords.size.height.toFloat()
                     }
                 }
         ) {
@@ -1234,11 +1314,17 @@ private fun LiquidGlassFloatingTabBar(
                             chromaticDispersion = (3.0f + 1.2f * dragProgress).dp,
                             bezelWidth = 20.dp,
                             lensZoom = 1.07f + (0.06f * dragProgress),
-                            accentRimColor = if (isDark) Color.White else cs.primary,
+                            accentRimColor = if (glassConfig.specularEnabled) {
+                                if (isDark) Color.White else cs.primary
+                            } else {
+                                null
+                            },
                             overridePositionInRootProvider = {
+                                val scaledHalfExtraX = slotWidthPx * (dragLensScale - 1f) * 0.5f
+                                val scaledHalfExtraY = trackPosHolder.heightPx * (dragLensScale - 1f) * 0.5f
                                 Offset(
-                                    x = trackOriginInRoot.x + activeLensOffsetPx,
-                                    y = trackOriginInRoot.y
+                                    x = trackPosHolder.originInRoot.x + activeLensOffsetPx - scaledHalfExtraX,
+                                    y = trackPosHolder.originInRoot.y - scaledHalfExtraY
                                 )
                             }
                         )
@@ -1337,14 +1423,36 @@ private fun DockedCompactNavigationBar(
     val currentTabState by rememberUpdatedState(currentTab)
     val onSelectTabState by rememberUpdatedState(onSelectTab)
 
-    val containerBg = if (style == DesignStyle.LIQUID_GLASS) {
-        if (isDark) MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f) else Color.White.copy(alpha = 0.88f)
+    val isLiquidGlass = style == DesignStyle.LIQUID_GLASS
+    val containerBg = if (isLiquidGlass) {
+        Color.Transparent
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
+    }
+    val glassMod = if (isLiquidGlass) {
+        val barTint = if (isDark) {
+            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.56f)
+        } else {
+            Color.White.copy(alpha = 0.64f)
+        }
+        Modifier.liquidGlassBackdrop(
+            shape = RectangleShape,
+            tintColor = barTint,
+            isDark = isDark,
+            useLiveContentBackdrop = true,
+            blurRadius = 24.dp,
+            refractionStrength = 10.dp,
+            chromaticDispersion = 2.0.dp,
+            bezelWidth = 14.dp,
+            lensZoom = 1.02f
+        )
+    } else {
+        Modifier
     }
 
     NavigationBar(
         modifier = modifier
+            .then(glassMod)
             .tabBarHorizontalScrub(
                 tabCount = destinations.size,
                 onScrubStart = { _, _, idx ->

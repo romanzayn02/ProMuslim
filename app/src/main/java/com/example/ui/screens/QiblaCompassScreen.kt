@@ -73,6 +73,7 @@ import com.example.ui.theme.AdaptiveSlider
 import com.example.ui.theme.LocalAppLanguage
 import com.example.ui.theme.LocalDesignStyle
 import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalUseBanglaDigits
 import com.example.ui.theme.SanctuaryDeepEmerald
 import com.example.ui.theme.SanctuaryLuminousGold
@@ -235,6 +236,8 @@ private fun QiblaHeroBannerCard(state: QiblaUiState) {
     val bannerShape = RoundedCornerShape(28.dp)
 
     val isDark = com.example.ui.theme.LocalIsDarkTheme.current
+    val cs = MaterialTheme.colorScheme
+    val glassSpecularEnabled = LocalLiquidGlassConfig.current.specularEnabled
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -243,7 +246,7 @@ private fun QiblaHeroBannerCard(state: QiblaUiState) {
                     Modifier.shadow(
                         elevation = 4.dp,
                         shape = bannerShape,
-                        ambientColor = SanctuaryDeepEmerald.copy(alpha = 0.22f)
+                        ambientColor = cs.primary.copy(alpha = 0.22f)
                     )
                 } else {
                     Modifier
@@ -266,28 +269,33 @@ private fun QiblaHeroBannerCard(state: QiblaUiState) {
                     Brush.horizontalGradient(
                         colors = if (isLiquidGlass) {
                             listOf(
-                                Color(0xFF07322D).copy(alpha = 0.84f),
-                                Color(0xFF0A2A33).copy(alpha = 0.68f),
-                                Color(0xFF041418).copy(alpha = 0.82f)
+                                androidx.compose.ui.graphics.lerp(cs.primary, Color(0xFF061A1B), 0.48f).copy(alpha = 0.84f),
+                                androidx.compose.ui.graphics.lerp(cs.secondary, Color(0xFF081820), 0.54f).copy(alpha = 0.68f),
+                                androidx.compose.ui.graphics.lerp(cs.primary, Color(0xFF030D10), 0.78f).copy(alpha = 0.82f)
                             )
                         } else {
                             listOf(
-                                SanctuaryDeepEmerald.copy(alpha = 0.94f),
-                                SanctuaryDeepEmerald.copy(alpha = 0.76f),
-                                Color(0xFF041712).copy(alpha = 0.90f)
+                                cs.primary.copy(alpha = 0.94f),
+                                androidx.compose.ui.graphics.lerp(cs.primary, cs.secondary, 0.45f).copy(alpha = 0.78f),
+                                androidx.compose.ui.graphics.lerp(cs.primary, Color(0xFF041012), 0.75f).copy(alpha = 0.90f)
                             )
                         }
                     )
                 )
         )
         if (isLiquidGlass) {
+            val specScale = if (glassSpecularEnabled) 1f else 0.25f
             Box(
                 modifier = Modifier
                     .matchParentSize()
                     .border(
                         width = 1.2.dp,
                         brush = Brush.linearGradient(
-                            listOf(Color.White.copy(alpha = 0.50f), Color.White.copy(alpha = 0.12f), SanctuaryLuminousGold.copy(alpha = 0.30f))
+                            listOf(
+                                Color.White.copy(alpha = 0.50f * specScale),
+                                Color.White.copy(alpha = 0.12f * specScale),
+                                cs.tertiary.copy(alpha = 0.30f * specScale)
+                            )
                         ),
                         shape = bannerShape
                     )
@@ -422,9 +430,14 @@ private fun ArchitecturalCompassCanvas(
     val style = LocalDesignStyle.current
     val isDark = LocalIsDarkTheme.current
     val isLiquidGlass = style == DesignStyle.LIQUID_GLASS
+    val glassSpecularEnabled = LocalLiquidGlassConfig.current.specularEnabled
     val primaryColor = MaterialTheme.colorScheme.primary
     val surfaceColor = if (isLiquidGlass) {
-        if (isDark) Color(0xFF0E1F25).copy(alpha = 0.65f) else Color.White.copy(alpha = 0.72f)
+        if (isDark) {
+            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.68f)
+        } else {
+            Color.White.copy(alpha = 0.72f)
+        }
     } else {
         MaterialTheme.colorScheme.surfaceContainerLow
     }
@@ -459,7 +472,7 @@ private fun ArchitecturalCompassCanvas(
             )
 
             // Liquid Glass sapphire-crystal sheen & Fresnel rim
-            if (isLiquidGlass) {
+            if (isLiquidGlass && glassSpecularEnabled) {
                 drawCircle(
                     brush = Brush.linearGradient(
                         colors = listOf(
@@ -614,7 +627,7 @@ private fun ArchitecturalCompassCanvas(
                 )
             }
 
-            drawCircle(color = SanctuaryDeepEmerald, radius = 12.dp.toPx(), center = center)
+            drawCircle(color = primaryColor, radius = 12.dp.toPx(), center = center)
             drawCircle(color = goldColor, radius = 5.dp.toPx(), center = center)
         }
     }
@@ -625,18 +638,21 @@ private fun TelemetryStatsRow(state: QiblaUiState) {
     val lang = LocalAppLanguage.current
     val useBnDigits = LocalUseBanglaDigits.current
 
+    val qiblaDegRounded = if (state.qiblaBearingDegrees.isFinite()) state.qiblaBearingDegrees.roundToInt() else 0
+    val headingDegRounded = if (state.currentHeadingDegrees.isFinite()) state.currentHeadingDegrees.roundToInt() else 0
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         TelemetryMiniCard(
             label = AppStrings.tr(lang, "কিবলার দিক (Qibla)", "Qibla Bearing"),
-            value = "${AppStrings.number(state.qiblaBearingDegrees.roundToInt(), useBnDigits)}°",
+            value = "${AppStrings.number(qiblaDegRounded, useBnDigits)}°",
             modifier = Modifier.weight(1f)
         )
         TelemetryMiniCard(
             label = AppStrings.tr(lang, "ফোনের দিক (Heading)", "Device Heading"),
-            value = "${AppStrings.number(state.currentHeadingDegrees.roundToInt(), useBnDigits)}°",
+            value = "${AppStrings.number(headingDegRounded, useBnDigits)}°",
             modifier = Modifier.weight(1f)
         )
     }

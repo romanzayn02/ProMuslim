@@ -5,7 +5,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,15 +38,21 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Vibration
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -61,6 +71,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -68,6 +79,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.graphics.shapes.Morph
 import com.example.data.audio.TasbihFeedbackEngine
 import com.example.domain.localization.AppStrings
 import com.example.domain.model.AsmaUlHusnaItem
@@ -83,9 +95,12 @@ import com.example.ui.theme.AdaptiveSearchField
 import com.example.ui.theme.AdaptiveSegmentedControl
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.LocalAppLanguage
+import com.example.ui.theme.LocalArabicFontSizeSp
 import com.example.ui.theme.LocalDesignStyle
 import com.example.ui.theme.LocalIsDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalUseBanglaDigits
+import com.example.ui.theme.MorphShape
 import com.example.ui.theme.SanctuaryLuminousGold
 import com.example.ui.theme.SurfaceTone
 import com.example.ui.theme.tabular
@@ -172,6 +187,7 @@ fun AdhkarTasbihScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun DigitalTasbihSection(
     state: AdhkarUiState,
@@ -183,6 +199,7 @@ private fun DigitalTasbihSection(
     onSelectTapSound: (TasbihTapSound) -> Unit
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val lang = LocalAppLanguage.current
     val useBnDigits = LocalUseBanglaDigits.current
     val style = LocalDesignStyle.current
@@ -282,10 +299,15 @@ private fun DigitalTasbihSection(
                 MaterialTheme.colorScheme.surfaceContainerHighest
             }
             val orbFill = if (isLiquidGlass) {
-                if (isDark) Color(0xFF102229).copy(alpha = 0.64f) else Color.White.copy(alpha = 0.72f)
+                if (isDark) {
+                    MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.68f)
+                } else {
+                    Color.White.copy(alpha = 0.72f)
+                }
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                MaterialTheme.colorScheme.primaryContainer
             }
+            val glassSpecularEnabled = LocalLiquidGlassConfig.current.specularEnabled
 
             Box(
                 modifier = Modifier
@@ -310,69 +332,105 @@ private fun DigitalTasbihSection(
                     .testTag("tasbih_tap_circle"),
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokePx = 14.dp.toPx()
-                    val radius = (size.minDimension - strokePx) / 2f
-                    val center = Offset(size.width / 2f, size.height / 2f)
+                if (!isLiquidGlass) {
+                    val tasbihMorph = remember {
+                        Morph(MaterialShapes.Cookie12Sided, MaterialShapes.SoftBurst)
+                    }
+                    val morphProgress by animateFloatAsState(
+                        targetValue = if (isPressed) 1f else 0f,
+                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                        label = "tasbihMorphProgress"
+                    )
+                    val morphShape = MorphShape(tasbihMorph, morphProgress)
+                    val strokePx = with(density) { 10.dp.toPx() }
 
-                    drawCircle(color = orbFill, radius = radius, center = center)
+                    CircularWavyProgressIndicator(
+                        progress = { animatedProgress },
+                        modifier = Modifier.fillMaxSize(),
+                        color = primaryColor,
+                        trackColor = trackColor,
+                        stroke = Stroke(width = strokePx, cap = StrokeCap.Round),
+                        trackStroke = Stroke(width = strokePx, cap = StrokeCap.Round),
+                        wavelength = 28.dp,
+                        waveSpeed = 12.dp
+                    )
 
-                    if (isLiquidGlass) {
+                    Box(
+                        modifier = Modifier
+                            .size(204.dp)
+                            .clip(morphShape)
+                            .background(orbFill)
+                            .border(
+                                width = 1.25.dp,
+                                color = SanctuaryLuminousGold.copy(alpha = 0.45f),
+                                shape = morphShape
+                            )
+                    )
+                } else {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokePx = 14.dp.toPx()
+                        val radius = (size.minDimension - strokePx) / 2f
+                        val center = Offset(size.width / 2f, size.height / 2f)
+
+                        drawCircle(color = orbFill, radius = radius, center = center)
+
                         // Refractive liquid crystal orb sheen + Fresnel highlight
-                        drawCircle(
-                            brush = Brush.linearGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = if (isDark) 0.18f else 0.62f),
-                                    Color.Transparent,
-                                    primaryColor.copy(alpha = 0.10f)
+                        if (glassSpecularEnabled) {
+                            drawCircle(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        Color.White.copy(alpha = if (isDark) 0.18f else 0.62f),
+                                        Color.Transparent,
+                                        primaryColor.copy(alpha = 0.10f)
+                                    ),
+                                    start = Offset(center.x - radius, center.y - radius),
+                                    end = Offset(center.x + radius, center.y + radius)
                                 ),
-                                start = Offset(center.x - radius, center.y - radius),
-                                end = Offset(center.x + radius, center.y + radius)
-                            ),
+                                radius = radius,
+                                center = center
+                            )
+                            drawArc(
+                                color = Color.White.copy(alpha = if (isDark) 0.18f else 0.55f),
+                                startAngle = 205f,
+                                sweepAngle = 70f,
+                                useCenter = false,
+                                topLeft = Offset(center.x - radius * 0.80f, center.y - radius * 0.80f),
+                                size = Size(radius * 1.60f, radius * 1.60f),
+                                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                            )
+                        }
+
+                        drawCircle(
+                            color = trackColor,
                             radius = radius,
-                            center = center
+                            center = center,
+                            style = Stroke(width = strokePx)
                         )
                         drawArc(
-                            color = Color.White.copy(alpha = if (isDark) 0.18f else 0.55f),
-                            startAngle = 205f,
-                            sweepAngle = 70f,
+                            brush = Brush.sweepGradient(
+                                colors = listOf(primaryColor, SanctuaryLuminousGold, primaryColor)
+                            ),
+                            startAngle = -90f,
+                            sweepAngle = 360f * animatedProgress,
                             useCenter = false,
-                            topLeft = Offset(center.x - radius * 0.80f, center.y - radius * 0.80f),
-                            size = Size(radius * 1.60f, radius * 1.60f),
-                            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+                            topLeft = Offset(center.x - radius, center.y - radius),
+                            size = Size(radius * 2f, radius * 2f),
+                            style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                        )
+                        drawCircle(
+                            color = SanctuaryLuminousGold.copy(alpha = 0.45f),
+                            radius = radius - strokePx * 0.9f,
+                            center = center,
+                            style = Stroke(width = 1.2.dp.toPx())
                         )
                     }
-
-                    drawCircle(
-                        color = trackColor,
-                        radius = radius,
-                        center = center,
-                        style = Stroke(width = strokePx)
-                    )
-                    drawArc(
-                        brush = Brush.sweepGradient(
-                            colors = listOf(primaryColor, SanctuaryLuminousGold, primaryColor)
-                        ),
-                        startAngle = -90f,
-                        sweepAngle = 360f * animatedProgress,
-                        useCenter = false,
-                        topLeft = Offset(center.x - radius, center.y - radius),
-                        size = Size(radius * 2f, radius * 2f),
-                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
-                    )
-                    drawCircle(
-                        color = SanctuaryLuminousGold.copy(alpha = 0.45f),
-                        radius = radius - strokePx * 0.9f,
-                        center = center,
-                        style = Stroke(width = 1.2.dp.toPx())
-                    )
                 }
 
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = AppStrings.number(state.tasbihCurrentCount, useBnDigits),
                         style = MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.ExtraBold).tabular(),
-                        color = MaterialTheme.colorScheme.primary,
+                        color = if (isLiquidGlass) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.testTag("tasbih_count_value")
                     )
                     val targetStr = if (state.tasbihTarget == 0) {
@@ -383,13 +441,13 @@ private fun DigitalTasbihSection(
                     Text(
                         text = "${AppStrings.tr(lang, "লক্ষ্য", "Target")}: $targetStr",
                         style = MaterialTheme.typography.labelLarge.tabular(),
-                        color = MaterialTheme.colorScheme.secondary
+                        color = if (isLiquidGlass) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f)
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Icon(
                         imageVector = Icons.Outlined.TouchApp,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (isLiquidGlass) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -405,24 +463,48 @@ private fun DigitalTasbihSection(
         }
 
         item {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                val targets = listOf(
-                    33 to AppStrings.digits("33", useBnDigits),
-                    99 to AppStrings.digits("99", useBnDigits),
-                    100 to AppStrings.digits("100", useBnDigits),
-                    0 to "∞"
-                )
-                targets.forEach { (targetVal, label) ->
-                    FilterChip(
-                        selected = state.tasbihTarget == targetVal,
-                        onClick = { onSelectTarget(targetVal) },
-                        label = { Text(label, style = MaterialTheme.typography.labelLarge.tabular()) },
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier.testTag("tasbih_target_chip_$targetVal")
-                    )
+            val targets = listOf(
+                33 to AppStrings.digits("33", useBnDigits),
+                99 to AppStrings.digits("99", useBnDigits),
+                100 to AppStrings.digits("100", useBnDigits),
+                0 to "∞"
+            )
+            if (!isLiquidGlass) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    targets.forEachIndexed { idx, (targetVal, label) ->
+                        val shapes = when (idx) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            targets.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        }
+                        ToggleButton(
+                            checked = state.tasbihTarget == targetVal,
+                            onCheckedChange = { if (it) onSelectTarget(targetVal) },
+                            shapes = shapes,
+                            colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                            modifier = Modifier.testTag("tasbih_target_chip_$targetVal")
+                        ) {
+                            Text(label, style = MaterialTheme.typography.labelLarge.tabular())
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    targets.forEach { (targetVal, label) ->
+                        FilterChip(
+                            selected = state.tasbihTarget == targetVal,
+                            onClick = { onSelectTarget(targetVal) },
+                            label = { Text(label, style = MaterialTheme.typography.labelLarge.tabular()) },
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.testTag("tasbih_target_chip_$targetVal")
+                        )
+                    }
                 }
             }
         }
@@ -456,26 +538,64 @@ private fun DigitalTasbihSection(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            items(TasbihHapticStyle.entries, key = { it.code }) { option ->
-                                FilterChip(
-                                    selected = state.tasbihHapticStyle == option,
-                                    onClick = {
-                                        feedbackEngine.previewHaptic(option)
-                                        onSelectHapticStyle(option)
-                                    },
-                                    label = {
+                        if (!isLiquidGlass) {
+                            val hapticsList = TasbihHapticStyle.entries
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                hapticsList.forEachIndexed { idx, option ->
+                                    val shapes = when (idx) {
+                                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                        hapticsList.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                    }
+                                    ToggleButton(
+                                        checked = state.tasbihHapticStyle == option,
+                                        onCheckedChange = {
+                                            if (it) {
+                                                feedbackEngine.previewHaptic(option)
+                                                onSelectHapticStyle(option)
+                                            }
+                                        },
+                                        shapes = shapes,
+                                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                                        modifier = Modifier.testTag("tasbih_haptic_${option.code}")
+                                    ) {
                                         Text(
                                             text = option.label(lang),
-                                            style = MaterialTheme.typography.labelMedium
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
-                                    },
-                                    shape = RoundedCornerShape(50),
-                                    modifier = Modifier.testTag("tasbih_haptic_${option.code}")
-                                )
+                                    }
+                                }
+                            }
+                        } else {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(TasbihHapticStyle.entries, key = { it.code }) { option ->
+                                    FilterChip(
+                                        selected = state.tasbihHapticStyle == option,
+                                        onClick = {
+                                            feedbackEngine.previewHaptic(option)
+                                            onSelectHapticStyle(option)
+                                        },
+                                        label = {
+                                            Text(
+                                                text = option.label(lang),
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(50),
+                                        modifier = Modifier.testTag("tasbih_haptic_${option.code}")
+                                    )
+                                }
                             }
                         }
                     }
@@ -503,26 +623,64 @@ private fun DigitalTasbihSection(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        LazyRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            items(TasbihTapSound.entries, key = { it.code }) { option ->
-                                FilterChip(
-                                    selected = state.tasbihTapSound == option,
-                                    onClick = {
-                                        feedbackEngine.previewSound(option)
-                                        onSelectTapSound(option)
-                                    },
-                                    label = {
+                        if (!isLiquidGlass) {
+                            val soundsList = TasbihTapSound.entries
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                soundsList.forEachIndexed { idx, option ->
+                                    val shapes = when (idx) {
+                                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                        soundsList.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                    }
+                                    ToggleButton(
+                                        checked = state.tasbihTapSound == option,
+                                        onCheckedChange = {
+                                            if (it) {
+                                                feedbackEngine.previewSound(option)
+                                                onSelectTapSound(option)
+                                            }
+                                        },
+                                        shapes = shapes,
+                                        colors = ToggleButtonDefaults.tonalToggleButtonColors(),
+                                        modifier = Modifier.testTag("tasbih_sound_${option.code}")
+                                    ) {
                                         Text(
                                             text = option.label(lang),
-                                            style = MaterialTheme.typography.labelMedium
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
-                                    },
-                                    shape = RoundedCornerShape(50),
-                                    modifier = Modifier.testTag("tasbih_sound_${option.code}")
-                                )
+                                    }
+                                }
+                            }
+                        } else {
+                            LazyRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(TasbihTapSound.entries, key = { it.code }) { option ->
+                                    FilterChip(
+                                        selected = state.tasbihTapSound == option,
+                                        onClick = {
+                                            feedbackEngine.previewSound(option)
+                                            onSelectTapSound(option)
+                                        },
+                                        label = {
+                                            Text(
+                                                text = option.label(lang),
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(50),
+                                        modifier = Modifier.testTag("tasbih_sound_${option.code}")
+                                    )
+                                }
                             }
                         }
                     }
@@ -744,11 +902,12 @@ private fun DuaReaderCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
+            val arabicFontSp = LocalArabicFontSizeSp.current.coerceIn(20f, 38f)
             Text(
                 text = dua.arabic,
                 fontFamily = AmiriFontFamily,
-                fontSize = 26.sp,
-                lineHeight = 44.sp,
+                fontSize = arabicFontSp.sp,
+                lineHeight = (arabicFontSp * 1.65f).sp,
                 textAlign = TextAlign.End,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.fillMaxWidth()

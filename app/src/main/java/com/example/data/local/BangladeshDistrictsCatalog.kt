@@ -113,7 +113,9 @@ object BangladeshDistrictsCatalog {
         CityLocation("Toronto", "Canada", 43.6532, -79.3832, false, "টরন্টো", "কানাডা", "America/Toronto")
     )
 
-    val allBundledLocations: List<CityLocation> = bangladesh64Districts + globalCities
+    val defaultLocation: CityLocation = bd("Bhurungamari", "ভুরুঙ্গামারী", 26.11037, 89.66608)
+
+    val allBundledLocations: List<CityLocation> = listOf(defaultLocation) + bangladesh64Districts + globalCities
 
     fun findNearestBundledCity(lat: Double, lon: Double, maxDistanceKm: Double = 45.0): CityLocation? {
         var nearest: CityLocation? = null

@@ -102,6 +102,7 @@ class PrayerAlertPlaybackService : Service() {
         val forceFullScreenPreview = intent?.getBooleanExtra(EXTRA_FORCE_OPEN_FULLSCREEN, false) ?: false
         val alertToken = intent?.getLongExtra(EXTRA_ALERT_TOKEN, 0L) ?: 0L
         val notificationAlreadyPosted = intent?.getBooleanExtra(EXTRA_NOTIFICATION_ALREADY_POSTED, false) ?: false
+        val wasScreenOffOrLocked = intent?.getBooleanExtra(EXTRA_WAS_SCREEN_OFF_OR_LOCKED, false) ?: false
         if (alertToken > 0L) {
             lastHandledAlertToken = alertToken
         }
@@ -187,6 +188,7 @@ class PrayerAlertPlaybackService : Service() {
                 isTestAlert = isTestAlert,
                 forceFullScreenPreview = forceFullScreenPreview,
                 notificationAlreadyPosted = notificationAlreadyPosted,
+                wasScreenOffOrLocked = wasScreenOffOrLocked,
                 initialLang = initialLang,
                 initialUseBnDigits = initialUseBnDigits,
                 initialWakeScreen = initialWakeScreenPref,
@@ -203,6 +205,7 @@ class PrayerAlertPlaybackService : Service() {
         isTestAlert: Boolean,
         forceFullScreenPreview: Boolean,
         notificationAlreadyPosted: Boolean,
+        wasScreenOffOrLocked: Boolean = false,
         initialLang: AppLanguage,
         initialUseBnDigits: Boolean,
         initialWakeScreen: Boolean,
@@ -255,7 +258,9 @@ class PrayerAlertPlaybackService : Service() {
 
         // Only attach FullScreenIntent when screen is actually off or locked (never hijack an unlocked screen
         // during Test Banner or normal phone usage — show a clean heads-up banner instead).
-        val shouldAttachFullScreen = wakeScreen && !forceFullScreenPreview && isDeviceScreenOffOrLocked(this)
+        val shouldAttachFullScreen = wakeScreen &&
+            !forceFullScreenPreview &&
+            (wasScreenOffOrLocked || isDeviceScreenOffOrLocked(this))
 
         if (!forceFullScreenPreview) {
             // If PrayerAlertReceiver already posted the notification synchronously at t=0ms,
@@ -683,6 +688,7 @@ class PrayerAlertPlaybackService : Service() {
         const val EXTRA_USE_ALARM_STREAM = "extra_use_alarm_stream"
         const val EXTRA_ALERT_TOKEN = "extra_alert_token"
         const val EXTRA_NOTIFICATION_ALREADY_POSTED = "extra_notification_already_posted"
+        const val EXTRA_WAS_SCREEN_OFF_OR_LOCKED = "extra_was_screen_off_or_locked"
 
         @Volatile
         private var currentInstance: PrayerAlertPlaybackService? = null
@@ -1125,7 +1131,8 @@ class PrayerAlertPlaybackService : Service() {
             respectSilentHint: Boolean? = null,
             useAlarmStreamHint: Boolean? = null,
             alertToken: Long = 0L,
-            notificationAlreadyPosted: Boolean = false
+            notificationAlreadyPosted: Boolean = false,
+            wasScreenOffOrLockedHint: Boolean? = null
         ) {
             PrayerTonePreviewPlayer.stop()
             ensureChannel(context)
@@ -1160,6 +1167,9 @@ class PrayerAlertPlaybackService : Service() {
                 if (useAlarmStreamHint != null) putExtra(EXTRA_USE_ALARM_STREAM, useAlarmStreamHint)
                 if (alertToken > 0L) putExtra(EXTRA_ALERT_TOKEN, alertToken)
                 putExtra(EXTRA_NOTIFICATION_ALREADY_POSTED, notificationAlreadyPosted)
+                if (wasScreenOffOrLockedHint != null) {
+                    putExtra(EXTRA_WAS_SCREEN_OFF_OR_LOCKED, wasScreenOffOrLockedHint)
+                }
             }
             runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

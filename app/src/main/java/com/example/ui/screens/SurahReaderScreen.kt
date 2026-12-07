@@ -41,7 +41,6 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TextDecrease
 import androidx.compose.material.icons.outlined.TextIncrease
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -83,6 +82,7 @@ import com.example.ui.components.BismillahBannerCard
 import com.example.ui.components.EightPointedStarBadge
 import com.example.ui.theme.AdaptiveDesignSurface
 import com.example.ui.theme.AdaptiveFloatingTopBarSurface
+import com.example.ui.theme.AdaptiveLoadingIndicator
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.LocalAppLanguage
 import com.example.ui.theme.LocalDesignStyle
@@ -187,7 +187,7 @@ fun SurahReaderScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                CircularProgressIndicator()
+                                AdaptiveLoadingIndicator(contained = true)
                                 Text(
                                     text = AppStrings.tr(
                                         lang,
@@ -285,10 +285,10 @@ fun SurahReaderScreen(
                                     surah = readerState.surah,
                                     isPlaying = isThisSurahPlaying && (audioState.isPlaying || audioState.isBuffering),
                                     onPlayOrStopSurah = {
-                                        if (isThisSurahPlaying) {
-                                            onStopAudio()
-                                        } else {
-                                            onPlayEntireSurah(ayahs)
+                                        when {
+                                            isThisSurahPlaying && (audioState.isPlaying || audioState.isBuffering) -> onStopAudio()
+                                            isThisSurahPlaying -> onTogglePauseResumeAudio()
+                                            else -> onPlayEntireSurah(ayahs)
                                         }
                                     }
                                 )
@@ -603,11 +603,10 @@ private fun ActiveAudioRecitationBar(
                     }
                 }
                 if (audioState.isBuffering) {
-                    CircularProgressIndicator(
+                    AdaptiveLoadingIndicator(
                         modifier = Modifier
                             .padding(horizontal = 8.dp)
-                            .size(20.dp),
-                        strokeWidth = 2.dp
+                            .size(22.dp)
                     )
                 } else if (audioState.errorMessage == null) {
                     IconButton(

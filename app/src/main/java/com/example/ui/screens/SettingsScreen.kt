@@ -69,6 +69,7 @@ import com.example.domain.model.NavBarHideMode
 import com.example.domain.model.PrayerAlertSoundOption
 import com.example.domain.model.PrayerName
 import com.example.domain.model.ThemePreference
+import com.example.domain.model.WidgetBackgroundStyle
 import com.example.ui.components.AmalCatalogManagerSection
 import com.example.ui.components.ColorPaletteSwatchChip
 import com.example.ui.components.ExpandableSettingsCategoryCard
@@ -134,6 +135,7 @@ fun SettingsScreen(
     onResetAllMinuteOffsets: () -> Unit,
     onSetThemePreference: (ThemePreference) -> Unit,
     onSetDesignStyle: (DesignStyle) -> Unit,
+    onSetWidgetBackgroundStyle: (WidgetBackgroundStyle) -> Unit = {},
     onSetColorPalette: (AppColorPalette) -> Unit = {},
     onOpenLiquidGlassStudio: () -> Unit = {},
     onOpenQiblaCompass: () -> Unit = {},
@@ -293,7 +295,7 @@ fun SettingsScreen(
             }
 
             // Google Account & Cloud Sync Card
-            if (cloudAccountState != null && matches("google account cloud sync backup login sign in out profile photo")) {
+            if (cloudAccountState != null && matches("google account cloud sync backup login sign in out profile photo গুগল অ্যাকাউন্ট ক্লাউড সিঙ্ক ব্যাকআপ লগইন সাইন ইন আউট প্রোফাইল")) {
                 item(key = "settings_google_account") {
                     GoogleAccountCloudSyncCard(
                         account = cloudAccountState,
@@ -305,7 +307,7 @@ fun SettingsScreen(
             }
 
             // 1. Appearance, Theme & Navigation
-            if (matches("appearance theme design style liquid glass studio m3 expressive color palette dark light swipe transition navigation bar floating dock hide collapse scroll")) {
+            if (matches("appearance theme design style liquid glass studio m3 expressive color palette dark light swipe transition navigation bar floating dock hide collapse scroll চেহারা থিম ডিজাইন স্টাইল লিকুইড গ্লাস কালার ডার্ক লাইট সোয়াইপ নেভিগেশন ডক")) {
                 item(key = "cat_appearance_nav") {
                     val styleName = if (settings.designStyle == DesignStyle.LIQUID_GLASS) {
                         AppStrings.tr(lang, "লিকুইড গ্লাস", "Liquid Glass")
@@ -555,7 +557,7 @@ fun SettingsScreen(
             }
 
             // 2. Home Screen Layout, Drag-to-Reorder Sections (incl. Qibla) & Display Geometry
-            if (matches("home layout reorder drag sections qibla compass prayer card hero top bar 24 hour format nafl tracker preset corner radius spacing font scale")) {
+            if (matches("home layout reorder drag sections qibla compass prayer card hero top bar 24 hour format nafl tracker preset corner radius spacing font scale হোম লেআউট সাজান কিবলা কম্পাস নামাজের কার্ড হিরো টপ বার নফল ট্র্যাকার প্রিসেট কর্নার ফন্ট")) {
                 item(key = "cat_home_layout") {
                     val visibleCount = settings.homeUi.sectionOrder.count { isHomeSectionVisible(it, settings) }
                     val totalCount = settings.homeUi.sectionOrder.size
@@ -596,7 +598,10 @@ fun SettingsScreen(
                             }
                         }
 
-                        HomeLayoutPresetsRow(callbacks = homeCustomizerCallbacks)
+                        HomeLayoutPresetsRow(
+                            callbacks = homeCustomizerCallbacks,
+                            currentHomeUi = settings.homeUi
+                        )
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
 
@@ -624,30 +629,6 @@ fun SettingsScreen(
                             checked = settings.use24HourFormat,
                             onCheckedChange = onSetUse24HourFormat,
                             testTag = "switch_24h_format"
-                        )
-
-                        SettingsSwitchRow(
-                            title = AppStrings.tr(lang, "দৈনিক নামাজ আদায় ট্র্যাকার দেখান", "Show Prayer Checkmarks on Salat Cards"),
-                            subtitle = AppStrings.tr(
-                                lang,
-                                "প্রতি ওয়াক্তের কার্ডে নামাজ সম্পন্ন টিক চিহ্ন অপশন রাখুন",
-                                "Show completion check button on each of the 5 Salat cards"
-                            ),
-                            checked = settings.showTrackerOnHome,
-                            onCheckedChange = onSetShowTrackerOnHome,
-                            testTag = "switch_show_tracker"
-                        )
-
-                        SettingsSwitchRow(
-                            title = AppStrings.tr(lang, "হোমপেজে নফল নামাজের ওয়াক্তসমূহ দেখান", "Show Nafl Prayers on Homepage"),
-                            subtitle = AppStrings.tr(
-                                lang,
-                                "ইশরাক, চাশত (দুহা), আওয়াবীন ও তাহাজ্জুদের সময়সূচি দেখান",
-                                "Display Ishraq, Chasht (Duha), Awwabin, and Tahajjud timings"
-                            ),
-                            checked = settings.showNaflOnHome,
-                            onCheckedChange = onSetShowNaflOnHome,
-                            testTag = "switch_show_nafl"
                         )
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
@@ -691,7 +672,7 @@ fun SettingsScreen(
             }
 
             // 3. Prayer Waqt Alerts & Custom Sound
-            if (matches("prayer alert alarm notification sound adhan azan wake screen vibrate silent mode suspend mute pause widget home screen")) {
+            if (matches("prayer alert alarm notification sound adhan azan wake screen vibrate silent mode suspend mute pause widget home screen transparent frosted solid নামাজ এলার্ট এলার্ম নোটিফিকেশন সাউন্ড আযান ভাইব্রেট মিউট স্থগিত উইজেট স্বচ্ছ ফ্রস্টেড সলিড")) {
                 item(key = "cat_prayer_alerts") {
                     val alerts = settings.prayerAlerts
                     val activeTotal = alerts.totalActiveCount
@@ -743,7 +724,10 @@ fun SettingsScreen(
                             testTagPrefix = "settings_suspend"
                         )
 
-                        com.example.ui.components.PinPrayerWidgetCard()
+                        com.example.ui.components.PinPrayerWidgetCard(
+                            widgetBackgroundStyle = settings.widgetBackgroundStyle,
+                            onSelectWidgetStyle = onSetWidgetBackgroundStyle
+                        )
 
                         if (!state.nextScheduledAlertSummary.isNullOrBlank() && !isSuspended) {
                             Surface(
@@ -827,7 +811,7 @@ fun SettingsScreen(
             }
 
             // 4. Location, Qibla & Calculation Method
-            if (matches("location gps city district bangladesh qibla compass calculation method madhab hanafi shafi karachi mwl makruh high latitude fajr isha angle")) {
+            if (matches("location gps city district bangladesh qibla compass calculation method madhab hanafi shafi karachi mwl makruh high latitude fajr isha angle লোকেশন জিপিএস শহর জেলা বাংলাদেশ কিবলা কম্পাস গণনা পদ্ধতি মাজহাব হানাফি শাফেঈ মাকরূহ ফজর ইশা")) {
                 item(key = "cat_location_calc") {
                     val locName = settings.location.displayLabel(lang)
                     val madhabName = AppStrings.tr(lang, settings.asrMadhab.titleBn, settings.asrMadhab.titleEn)
@@ -1080,7 +1064,7 @@ fun SettingsScreen(
             }
 
             // 5. Time Adjustments, Hijri & Buffers
-            if (matches("time adjustment offset hijri moon sahri forbidden buffer minute fajr dhuhr asr maghrib isha")) {
+            if (matches("time adjustment offset hijri moon sahri forbidden buffer minute fajr dhuhr asr maghrib isha সময় সমন্বয় অফসেট হিজরি চাঁদ সাহরি নিষিদ্ধ মিনিট ফজর যোহর আসর মাগরিব ইশা")) {
                 item(key = "cat_time_offsets") {
                     val hijriStr = if (settings.hijriDayOffset > 0) "+${settings.hijriDayOffset}" else "${settings.hijriDayOffset}"
 
@@ -1170,7 +1154,7 @@ fun SettingsScreen(
             }
 
             // 6. Amal Tracker, Streak Goals, Period Mode & Custom Amals Manager
-            if (matches("amal tracker streak goal minimum fard period excused hayd custom add edit delete deeds adhkar")) {
+            if (matches("amal tracker streak goal minimum fard period excused hayd custom add edit delete deeds adhkar আমল ট্র্যাকার স্ট্রিক লক্ষ্য ফরজ পিরিয়ড কাস্টম যিকির নেক আমল")) {
                 item(key = "cat_amal_tracker") {
                     val catalogSize = settings.amalsCatalog.size
                     val periodLabel = if (settings.isPeriodModeActive) {
@@ -1222,7 +1206,7 @@ fun SettingsScreen(
             }
 
             // 7. Qur'an Display & Audio Engine
-            if (matches("quran arabic font script size audio exoplayer crossfade gapless verse recitation")) {
+            if (matches("quran arabic font script size audio exoplayer crossfade gapless verse recitation কুরআন আরবি ফন্ট সাইজ অডিও তিলাওয়াত ক্রসফেড আয়াত")) {
                 item(key = "cat_quran_audio") {
                     val fontSpInt = settings.arabicFontSizeSp.roundToInt()
                     val crossfadeBadge = if (settings.quranCrossfadeMs <= 0) {
@@ -1309,7 +1293,7 @@ fun SettingsScreen(
             }
 
             // 8. Language & Numerals
-            if (matches("language bangla bengali english digits numerals")) {
+            if (matches("language bangla bengali english digits numerals ভাষা বাংলা ইংরেজি সংখ্যা অঙ্ক")) {
                 item(key = "cat_language") {
                     val digitsSummary = if (settings.useBanglaDigits) {
                         AppStrings.tr(lang, "বাংলা সংখ্যা (০-৯)", "Bangla Digits (০-৯)")

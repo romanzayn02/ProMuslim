@@ -242,16 +242,27 @@ class ProMuslimRepository(
         completedPrayerIds: Set<String>,
         completedAmalIds: Set<String>,
         isExcused: Boolean,
-        isRamadanDay: Boolean
+        isRamadanDay: Boolean,
+        isInitialUnion: Boolean = false
     ) = withContext(Dispatchers.IO) {
         if (dateIso.length != 10) return@withContext
-        dao.reconcileDailyLogFromRemote(
-            dateIso = dateIso,
-            completedPrayerIds = completedPrayerIds,
-            completedAmalIds = completedAmalIds,
-            isExcused = isExcused,
-            isRamadanDay = isRamadanDay
-        )
+        if (isInitialUnion) {
+            dao.mergeDailyLogUnionFromRemote(
+                dateIso = dateIso,
+                completedPrayerIds = completedPrayerIds,
+                completedAmalIds = completedAmalIds,
+                isExcused = isExcused,
+                isRamadanDay = isRamadanDay
+            )
+        } else {
+            dao.reconcileDailyLogFromRemote(
+                dateIso = dateIso,
+                completedPrayerIds = completedPrayerIds,
+                completedAmalIds = completedAmalIds,
+                isExcused = isExcused,
+                isRamadanDay = isRamadanDay
+            )
+        }
     }
 
     /**
@@ -326,7 +337,12 @@ class ProMuslimRepository(
             longitude = location.longitude,
             timeZoneOffsetHours = SolarPrayerCalculator.currentTimeZoneOffsetHours(
                 cityTz,
-                c.timeInMillis
+                (c.clone() as Calendar).apply {
+                    set(Calendar.HOUR_OF_DAY, 12)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }.timeInMillis
             ),
             method = settings.calculationMethod,
             madhab = settings.asrMadhab,

@@ -89,6 +89,8 @@ class CloudSyncViewModel(
     private val hasReceivedInitialRemote = AtomicBoolean(false)
     private val latestRemoteSettingsUpdatedAtMs = AtomicLong(0L)
     private val pushMutex = Mutex()
+    private val hasPendingLocalLogChange = AtomicBoolean(false)
+    private var lastAppliedRemoteLogsMap: Map<String, CloudDailyIbadahLog> = emptyMap()
     private var lastKnownLocalBookmarkKeys: Set<Pair<Int, Int>>? = null
     private var lastKnownRemoteBookmarkKeys: Set<Pair<Int, Int>>? = null
     private var lastSyncedLogDates: Set<String> = emptySet()
@@ -189,6 +191,22 @@ class CloudSyncViewModel(
     @OptIn(FlowPreview::class)
     private fun observeAndAutoPushLocalChanges() {
         val job = viewModelScope.launch {
+            launch {
+                combine(
+                    localRepository.observeAllCompletedPrayersByDate(),
+                    localRepository.observeAllCompletedAmalsByDate(),
+                    localRepository.observeAllExcuseDays()
+                ) { prayers, amals, excuses ->
+                    Triple(prayers, amals, excuses)
+                }
+                    .distinctUntilChanged()
+                    .drop(1)
+                    .collect {
+                        if (!isApplyingRemote.get() && System.currentTimeMillis() >= suppressAutoPushUntilMs.get()) {
+                            hasPendingLocalLogChange.set(true)
+                        }
+                    }
+            }
             combine(
                 localRepository.observeAllCompletedPrayersByDate(),
                 localRepository.observeAllCompletedAmalsByDate(),
@@ -286,6 +304,7 @@ class CloudSyncViewModel(
                         .sorted()
                         .takeLast(365)
                     lastSyncedLogDates = allDates.toSet()
+                    var logPushError = false
                     for (dateIso in allDates) {
                         val excuse = excusesByDate[dateIso]
                         cloudRepository.syncDailyLog(
@@ -295,9 +314,13 @@ class CloudSyncViewModel(
                             excused = excuse?.isExcused == true,
                             ramadanDay = excuse?.isRamadanDay == true
                         ).onFailure { err ->
+                            logPushError = true
                             Log.w(TAG, "Cloud sync failed at step=dailyLog($dateIso)", err)
                             if (firstError == null) firstError = err
                         }
+                    }
+                    if (!logPushError) {
+                        hasPendingLocalLogChange.set(false)
                     }
 
                     // Push local Qur'an bookmarks & delete any bookmarks explicitly removed locally
@@ -372,18 +395,28 @@ class CloudSyncViewModel(
                 prefs.mergeTasbihLifetimeTotal(profile.tasbihLifetimeTotal.toInt())
             }
 
+            val skipDailyLogsDueToLocalPending = !isInitialSync && hasPendingLocalLogChange.get()
             val remoteLogDates = mutableSetOf<String>()
+            val newRemoteLogsMap = mutableMapOf<String, CloudDailyIbadahLog>()
             for (log in bundle.logs) {
                 if (log.dateIso.length == 10) {
                     remoteLogDates.add(log.dateIso)
-                    localRepository.mergeRemoteDailyLog(
-                        dateIso = log.dateIso,
-                        completedPrayerIds = log.completedPrayers.toSet(),
-                        completedAmalIds = log.completedAmals.toSet(),
-                        isExcused = log.excused,
-                        isRamadanDay = log.ramadanDay
-                    )
+                    newRemoteLogsMap[log.dateIso] = log
+                    val unchangedFromLastRemote = lastAppliedRemoteLogsMap[log.dateIso] == log
+                    if (!skipDailyLogsDueToLocalPending && (isInitialSync || !unchangedFromLastRemote)) {
+                        localRepository.mergeRemoteDailyLog(
+                            dateIso = log.dateIso,
+                            completedPrayerIds = log.completedPrayers.toSet(),
+                            completedAmalIds = log.completedAmals.toSet(),
+                            isExcused = log.excused,
+                            isRamadanDay = log.ramadanDay,
+                            isInitialUnion = isInitialSync
+                        )
+                    }
                 }
+            }
+            if (!skipDailyLogsDueToLocalPending) {
+                lastAppliedRemoteLogsMap = newRemoteLogsMap
             }
             if (remoteLogDates.isNotEmpty()) {
                 lastSyncedLogDates = lastSyncedLogDates + remoteLogDates

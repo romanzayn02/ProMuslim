@@ -12,6 +12,8 @@
     <color name="widget_bg_start">#FFF9F6EE</color>
     <color name="widget_bg_end">#FFEAF5EF</color>
     <color name="widget_stroke">#330A5C46</color>
+    <color name="widget_frosted_bg">#99F9F6EE</color>
+    <color name="widget_frosted_stroke">#4D0A5C46</color>
     <color name="widget_eyebrow_text">#FF0A5C46</color>
     <color name="widget_title_text">#FF0D1E19</color>
     <color name="widget_time_text">#FF0A5C46</color>

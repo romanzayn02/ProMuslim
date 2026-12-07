@@ -64,6 +64,7 @@ import com.example.domain.localization.AppStrings
 import com.example.domain.model.AppLanguage
 import com.example.domain.model.DailyPrayerSchedule
 import com.example.domain.model.RamadanDayScheduleItem
+import com.example.ui.theme.AdaptiveSheetCloseButton
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.LocalAppLanguage
 import com.example.ui.theme.LocalUseBanglaDigits
@@ -101,127 +102,150 @@ fun DateAndCalendarBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        dragHandle = { com.example.ui.theme.AdaptiveSheetDragHandle() },
+        sheetGesturesEnabled = false,
+        dragHandle = null,
         containerColor = adaptiveSheetContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // 1. All 3 Dates Card (Hijri + Gregorian + Bangla Ponjika + Ramadan Status)
-            AllThreeDatesCard(
-                schedule = schedule,
-                hijriDayOffset = hijriDayOffset,
-                onUpdateHijriOffset = onUpdateHijriOffset,
-                onJumpToRamadanTab = { activeTab = 1 }
-            )
-
-            // 2. Mode Switcher: Monthly Calendar vs Ramadan 30-Day Timetable
-            SecondaryTabRow(
-                selectedTabIndex = activeTab,
-                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-            ) {
-                Tab(
-                    selected = activeTab == 0,
-                    onClick = { activeTab = 0 },
-                    text = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CalendarMonth,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = AppStrings.tr(lang, "ক্যালেন্ডার ও ওয়াক্ত", "Calendar & Times"),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    },
-                    modifier = Modifier.testTag("calendar_sheet_tab_monthly")
-                )
-                Tab(
-                    selected = activeTab == 1,
-                    onClick = { activeTab = 1 },
-                    text = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.NightsStay,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = AppStrings.tr(lang, "মাহে রমজান সূচি", "Ramadan Schedule"),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
-                            )
-                        }
-                    },
-                    modifier = Modifier.testTag("calendar_sheet_tab_ramadan")
-                )
-            }
-
-            if (activeTab == 0) {
-                Column(
+        val headerBlock: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 470.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(top = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    MonthlyInteractiveCalendar(
-                        year = displayedYear,
-                        month0 = displayedMonth0,
-                        selectedDateIso = schedule.dateIso,
-                        todayDateIso = todayDateIso,
-                        hijriDayOffset = hijriDayOffset,
-                        cityTimeZone = cityTz,
-                        onPrevMonth = {
-                            if (displayedMonth0 == 0) {
-                                displayedMonth0 = 11
-                                displayedYear -= 1
-                            } else {
-                                displayedMonth0 -= 1
-                            }
-                        },
-                        onNextMonth = {
-                            if (displayedMonth0 == 11) {
-                                displayedMonth0 = 0
-                                displayedYear += 1
-                            } else {
-                                displayedMonth0 += 1
-                            }
-                        },
-                        onJumpToday = {
-                            val parts = todayDateIso.split("-")
-                            parts.getOrNull(0)?.toIntOrNull()?.let { displayedYear = it }
-                            parts.getOrNull(1)?.toIntOrNull()?.let { displayedMonth0 = it - 1 }
-                            onSelectDateIso(null)
-                        },
-                        onPickDateIso = { pickedIso ->
-                            onSelectDateIso(pickedIso)
-                        }
+                    Text(
+                        text = AppStrings.tr(lang, "ক্যালেন্ডার ও রমজান", "Calendar & Ramadan"),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
+                    AdaptiveSheetCloseButton(onClick = onDismiss)
+                }
 
-                    // Inline Selected Date Prayer Timings Preview
-                    SelectedDatePrayerSummaryCard(
-                        schedule = schedule,
-                        onResetToday = { onSelectDateIso(null) },
-                        onApplyAndClose = onDismiss
+                // 1. All 3 Dates Card (Hijri + Gregorian + Bangla Ponjika + Ramadan Status)
+                AllThreeDatesCard(
+                    schedule = schedule,
+                    hijriDayOffset = hijriDayOffset,
+                    onUpdateHijriOffset = onUpdateHijriOffset,
+                    onJumpToRamadanTab = { activeTab = 1 }
+                )
+
+                // 2. Mode Switcher: Monthly Calendar vs Ramadan 30-Day Timetable
+                SecondaryTabRow(
+                    selectedTabIndex = activeTab,
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                ) {
+                    Tab(
+                        selected = activeTab == 0,
+                        onClick = { activeTab = 0 },
+                        text = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CalendarMonth,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = AppStrings.tr(lang, "ক্যালেন্ডার ও ওয়াক্ত", "Calendar & Times"),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+                        },
+                        modifier = Modifier.testTag("calendar_sheet_tab_monthly")
+                    )
+                    Tab(
+                        selected = activeTab == 1,
+                        onClick = { activeTab = 1 },
+                        text = {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.NightsStay,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = AppStrings.tr(lang, "মাহে রমজান সূচি", "Ramadan Schedule"),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                                )
+                            }
+                        },
+                        modifier = Modifier.testTag("calendar_sheet_tab_ramadan")
                     )
                 }
-            } else {
+            }
+        }
+
+        if (activeTab == 0) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                headerBlock()
+
+                MonthlyInteractiveCalendar(
+                    year = displayedYear,
+                    month0 = displayedMonth0,
+                    selectedDateIso = schedule.dateIso,
+                    todayDateIso = todayDateIso,
+                    hijriDayOffset = hijriDayOffset,
+                    cityTimeZone = cityTz,
+                    onPrevMonth = {
+                        if (displayedMonth0 == 0) {
+                            displayedMonth0 = 11
+                            displayedYear -= 1
+                        } else {
+                            displayedMonth0 -= 1
+                        }
+                    },
+                    onNextMonth = {
+                        if (displayedMonth0 == 11) {
+                            displayedMonth0 = 0
+                            displayedYear += 1
+                        } else {
+                            displayedMonth0 += 1
+                        }
+                    },
+                    onJumpToday = {
+                        val parts = todayDateIso.split("-")
+                        parts.getOrNull(0)?.toIntOrNull()?.let { displayedYear = it }
+                        parts.getOrNull(1)?.toIntOrNull()?.let { displayedMonth0 = it - 1 }
+                        onSelectDateIso(null)
+                    },
+                    onPickDateIso = { pickedIso ->
+                        onSelectDateIso(pickedIso)
+                    }
+                )
+
+                // Inline Selected Date Prayer Timings Preview
+                SelectedDatePrayerSummaryCard(
+                    schedule = schedule,
+                    onResetToday = { onSelectDateIso(null) },
+                    onApplyAndClose = onDismiss
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 18.dp, end = 18.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                headerBlock()
+
                 RamadanTimetableSection(
                     ramadanHijriYear = ramadanHijriYear,
                     ramadanSchedule = ramadanSchedule,
@@ -356,10 +380,9 @@ private fun AllThreeDatesCard(
             )
 
             // Quick Hijri Moon-Sighting Adjustment (-2..+2)
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
                     text = AppStrings.tr(
@@ -370,19 +393,35 @@ private fun AllThreeDatesCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                val cs = MaterialTheme.colorScheme
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     listOf(-2, -1, 0, 1, 2).forEach { delta ->
+                        val selected = hijriDayOffset == delta
                         val label = if (delta > 0) "+$delta" else "$delta"
-                        FilterChip(
-                            selected = hijriDayOffset == delta,
+                        Surface(
                             onClick = { onUpdateHijriOffset(delta) },
-                            label = {
+                            shape = RoundedCornerShape(50),
+                            color = if (selected) cs.primary else cs.surface.copy(alpha = 0.55f),
+                            border = if (selected) null else BorderStroke(0.8.dp, cs.outlineVariant),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(34.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = AppStrings.digits(label, useBnDigits),
-                                    style = MaterialTheme.typography.labelSmall
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold
+                                    ),
+                                    color = if (selected) cs.onPrimary else cs.onSurface,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
-                        )
+                        }
                     }
                 }
             }

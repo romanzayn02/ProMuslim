@@ -19,9 +19,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.NotificationsOff
-import androidx.compose.material.icons.outlined.AddToHomeScreen
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DoNotDisturbOn
@@ -55,6 +55,8 @@ import com.example.data.alarm.PrayerAlertScheduler
 import com.example.data.local.UserSettingsSnapshot
 import com.example.domain.localization.AppStrings
 import com.example.domain.model.NotificationSuspendPreset
+import com.example.domain.model.WidgetBackgroundStyle
+import com.example.ui.theme.AdaptiveSegmentedControl
 import com.example.ui.theme.AdaptiveSheetDragHandle
 import com.example.ui.theme.LocalAppLanguage
 import com.example.ui.theme.LocalUseBanglaDigits
@@ -451,6 +453,8 @@ fun TimedSuspendDurationSheet(
  */
 @Composable
 fun PinPrayerWidgetCard(
+    widgetBackgroundStyle: WidgetBackgroundStyle = WidgetBackgroundStyle.SOLID,
+    onSelectWidgetStyle: (WidgetBackgroundStyle) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -459,7 +463,7 @@ fun PinPrayerWidgetCard(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Surface(
             onClick = {
@@ -488,7 +492,7 @@ fun PinPrayerWidgetCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.AddToHomeScreen,
+                        imageVector = Icons.AutoMirrored.Outlined.AddToHomeScreen,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.secondary,
                         modifier = Modifier.size(21.dp)
@@ -557,6 +561,26 @@ fun PinPrayerWidgetCard(
                 )
             }
             null -> Unit
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = AppStrings.tr(lang, "উইজেট ব্যাকগ্রাউন্ড স্টাইল", "Widget Background Style"),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            val styles = WidgetBackgroundStyle.entries
+            AdaptiveSegmentedControl(
+                items = styles.map { it.label(lang) },
+                selectedIndex = styles.indexOf(widgetBackgroundStyle).coerceAtLeast(0),
+                onSelect = { idx -> onSelectWidgetStyle(styles[idx]) },
+                testTagPrefix = "widget_bg_style"
+            )
         }
     }
 }

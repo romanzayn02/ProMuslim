@@ -44,7 +44,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -72,7 +71,8 @@ import com.example.domain.model.AmalDefinition
 import com.example.domain.model.AmalStreakSummary
 import com.example.domain.model.PrayerName
 import com.example.ui.theme.AdaptiveDesignSurface
-import com.example.ui.theme.AdaptiveSheetDragHandle
+import com.example.ui.theme.AdaptiveLinearProgressBar
+import com.example.ui.theme.AdaptiveSheetCloseButton
 import com.example.ui.theme.AdaptiveSwitch
 import com.example.ui.theme.LocalAppLanguage
 import com.example.ui.theme.LocalUseBanglaDigits
@@ -229,12 +229,8 @@ fun DailyAmalSummaryHomeCard(
 
             // Progress bar
             if (today != null) {
-                LinearProgressIndicator(
-                    progress = { today.progressFraction },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(7.dp)
-                        .clip(RoundedCornerShape(50)),
+                AdaptiveLinearProgressBar(
+                    progress = today.progressFraction,
                     color = if (today.isPeriodExcused) {
                         MaterialTheme.colorScheme.tertiary
                     } else {
@@ -436,7 +432,8 @@ fun DailyAmalTrackerBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        dragHandle = { AdaptiveSheetDragHandle() },
+        sheetGesturesEnabled = false,
+        dragHandle = null,
         containerColor = adaptiveSheetContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
@@ -445,7 +442,8 @@ fun DailyAmalTrackerBottomSheet(
             isPeriodModeActive = isPeriodModeActive,
             callbacks = callbacks,
             showHeader = true,
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = 36.dp),
+            onClose = onDismiss,
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 36.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("daily_amal_tracker_sheet")
@@ -459,6 +457,7 @@ fun DailyAmalTrackerContent(
     isPeriodModeActive: Boolean,
     callbacks: AmalTrackerUiCallbacks,
     showHeader: Boolean = false,
+    onClose: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(top = 2.dp, bottom = 128.dp),
     modifier: Modifier = Modifier
 ) {
@@ -508,19 +507,31 @@ fun DailyAmalTrackerContent(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Spa,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Text(
-                            text = AppStrings.tr(lang, "দৈনিক আমল ও নামাজ ট্র্যাকার", "Daily Amal & Salah Tracker"),
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Spa,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Text(
+                                text = AppStrings.tr(lang, "দৈনিক আমল ও নামাজ ট্র্যাকার", "Daily Amal & Salah Tracker"),
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                        if (onClose != null) {
+                            AdaptiveSheetCloseButton(onClick = onClose)
+                        }
                     }
                     Text(
                         text = AppStrings.tr(

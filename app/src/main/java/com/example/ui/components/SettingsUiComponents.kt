@@ -51,11 +51,13 @@ import com.example.ui.theme.AdaptiveDesignSurface
 import com.example.ui.theme.AdaptiveSwitch
 import com.example.ui.theme.AmberLightColorScheme
 import com.example.ui.theme.LocalAppLanguage
+import com.example.ui.theme.LocalIsDarkTheme
 import com.example.ui.theme.PlumLightColorScheme
 import com.example.ui.theme.SanctuaryDeepEmerald
 import com.example.ui.theme.SanctuaryLuminousGold
 import com.example.ui.theme.SapphireLightColorScheme
 import com.example.ui.theme.SurfaceTone
+import com.example.ui.theme.resolvePaletteColorScheme
 import com.example.ui.theme.tabular
 
 /**
@@ -169,9 +171,13 @@ fun ColorPaletteSwatchChip(
     onClick: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
+    val isDark = LocalIsDarkTheme.current
     val cs = MaterialTheme.colorScheme
     val (primaryDot, secondaryDot) = when (palette) {
-        AppColorPalette.DYNAMIC_MATERIAL_YOU -> cs.primary to cs.tertiary
+        AppColorPalette.DYNAMIC_MATERIAL_YOU -> {
+            val dynamicScheme = resolvePaletteColorScheme(AppColorPalette.DYNAMIC_MATERIAL_YOU, isDark)
+            dynamicScheme.primary to dynamicScheme.tertiary
+        }
         AppColorPalette.SANCTUARY_EMERALD -> SanctuaryDeepEmerald to SanctuaryLuminousGold
         AppColorPalette.MEDINA_SAPPHIRE -> SapphireLightColorScheme.primary to SapphireLightColorScheme.secondary
         AppColorPalette.AMBER_PARCHMENT -> AmberLightColorScheme.primary to AmberLightColorScheme.secondary

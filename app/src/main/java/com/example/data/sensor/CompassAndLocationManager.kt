@@ -82,14 +82,17 @@ class CompassSensorController(context: Context) {
                 var rawAzimuthDeg: Float? = null
 
                 if (event.sensor.type == Sensor.TYPE_ROTATION_VECTOR) {
+                    if (event.values.size < 3) return
                     SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                     SensorManager.getOrientation(rotationMatrix, orientationAngles)
                     rawAzimuthDeg = Math.toDegrees(orientationAngles[0].toDouble()).toFloat()
                 } else {
                     if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+                        if (event.values.size < 3) return
                         System.arraycopy(event.values, 0, gravity, 0, 3)
                         hasGravity = true
                     } else if (event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD) {
+                        if (event.values.size < 3) return
                         System.arraycopy(event.values, 0, geomagnetic, 0, 3)
                         hasMagnetic = true
                     }
@@ -101,9 +104,10 @@ class CompassSensorController(context: Context) {
                     }
                 }
 
-                if (rawAzimuthDeg != null) {
-                    val trueHeading = ((rawAzimuthDeg + declination) % 360f + 360f) % 360f
-                    val previous = smoothedAzimuth
+                if (rawAzimuthDeg != null && rawAzimuthDeg.isFinite()) {
+                    val safeDeclination = declination.takeIf { it.isFinite() } ?: 0f
+                    val trueHeading = ((rawAzimuthDeg + safeDeclination) % 360f + 360f) % 360f
+                    val previous = smoothedAzimuth?.takeIf { it.isFinite() }
                     val filtered = if (previous == null) {
                         trueHeading
                     } else {
@@ -112,6 +116,7 @@ class CompassSensorController(context: Context) {
                         if (delta < -180f) delta += 360f
                         ((previous + 0.18f * delta) % 360f + 360f) % 360f
                     }
+                    if (!filtered.isFinite()) return
                     smoothedAzimuth = filtered
 
                     val emitted = lastEmittedAzimuth
@@ -284,19 +289,22 @@ class LocationProviderHelper(private val context: Context) {
             val geocoderEn = Geocoder(context, Locale.ENGLISH)
             val enAddr = geocoderEn.getFromLocation(lat, lon, 1)?.firstOrNull()
             if (enAddr != null) {
-                val candSub = enAddr.subLocality ?: enAddr.featureName?.takeIf { it.any { c -> c.isLetter() } }
-                val candCity = enAddr.locality ?: enAddr.subAdminArea ?: enAddr.adminArea
-                cityEn = candCity.orEmpty()
-                if (!candSub.isNullOrBlank() && !candSub.equals(cityEn, ignoreCase = true)) {
+                val candSub = CityLocation.sanitizePlacePart(enAddr.subLocality.orEmpty())
+                    .ifBlank { CityLocation.sanitizePlacePart(enAddr.featureName.orEmpty()) }
+                val localityEn = CityLocation.sanitizePlacePart(enAddr.locality.orEmpty())
+                val subAdminEn = CityLocation.sanitizePlacePart(enAddr.subAdminArea.orEmpty())
+                val adminEn = CityLocation.sanitizePlacePart(enAddr.adminArea.orEmpty())
+                cityEn = localityEn.ifBlank { subAdminEn }.ifBlank { adminEn }
+                if (candSub.isNotBlank() && !candSub.equals(cityEn, ignoreCase = true)) {
                     subEn = candSub
-                } else if (!enAddr.locality.isNullOrBlank() &&
-                    !enAddr.subAdminArea.isNullOrBlank() &&
-                    !enAddr.locality.equals(enAddr.subAdminArea, ignoreCase = true)
+                } else if (localityEn.isNotBlank() &&
+                    subAdminEn.isNotBlank() &&
+                    !localityEn.equals(subAdminEn, ignoreCase = true)
                 ) {
-                    subEn = enAddr.locality
-                    cityEn = enAddr.subAdminArea
+                    subEn = localityEn
+                    cityEn = subAdminEn
                 }
-                countryEn = enAddr.countryName.orEmpty()
+                countryEn = enAddr.countryName.orEmpty().trim()
             }
         }
 
@@ -304,19 +312,21 @@ class LocationProviderHelper(private val context: Context) {
             val geocoderBn = Geocoder(context, Locale.forLanguageTag("bn-BD"))
             val bnAddr = geocoderBn.getFromLocation(lat, lon, 1)?.firstOrNull()
             if (bnAddr != null) {
-                val candSubBn = bnAddr.subLocality
-                val candCityBn = bnAddr.locality ?: bnAddr.subAdminArea ?: bnAddr.adminArea
-                cityBn = candCityBn.orEmpty()
-                if (!candSubBn.isNullOrBlank() && candSubBn != cityBn) {
+                val candSubBn = CityLocation.sanitizePlacePart(bnAddr.subLocality.orEmpty())
+                val localityBn = CityLocation.sanitizePlacePart(bnAddr.locality.orEmpty())
+                val subAdminBn = CityLocation.sanitizePlacePart(bnAddr.subAdminArea.orEmpty())
+                val adminBn = CityLocation.sanitizePlacePart(bnAddr.adminArea.orEmpty())
+                cityBn = localityBn.ifBlank { subAdminBn }.ifBlank { adminBn }
+                if (candSubBn.isNotBlank() && candSubBn != cityBn) {
                     subBn = candSubBn
-                } else if (!bnAddr.locality.isNullOrBlank() &&
-                    !bnAddr.subAdminArea.isNullOrBlank() &&
-                    bnAddr.locality != bnAddr.subAdminArea
+                } else if (localityBn.isNotBlank() &&
+                    subAdminBn.isNotBlank() &&
+                    localityBn != subAdminBn
                 ) {
-                    subBn = bnAddr.locality
-                    cityBn = bnAddr.subAdminArea
+                    subBn = localityBn
+                    cityBn = subAdminBn
                 }
-                countryBn = bnAddr.countryName.orEmpty()
+                countryBn = bnAddr.countryName.orEmpty().trim()
             }
         }
 
@@ -327,9 +337,9 @@ class LocationProviderHelper(private val context: Context) {
                 httpClient.newCall(Request.Builder().url(urlEn).build()).execute().use { resp ->
                     if (resp.isSuccessful) {
                         val json = JSONObject(resp.body?.string().orEmpty())
-                        val locality = json.optString("locality").trim()
-                        val city = json.optString("city").trim()
-                        val principalSub = json.optString("principalSubdivision").trim()
+                        val locality = CityLocation.sanitizePlacePart(json.optString("locality"))
+                        val city = CityLocation.sanitizePlacePart(json.optString("city"))
+                        val principalSub = CityLocation.sanitizePlacePart(json.optString("principalSubdivision"))
                         val country = json.optString("countryName").trim()
                         if (cityEn.isBlank()) {
                             cityEn = city.ifBlank { principalSub }
@@ -355,9 +365,9 @@ class LocationProviderHelper(private val context: Context) {
                 httpClient.newCall(Request.Builder().url(urlBn).build()).execute().use { resp ->
                     if (resp.isSuccessful) {
                         val json = JSONObject(resp.body?.string().orEmpty())
-                        val localityBn = json.optString("locality").trim()
-                        val cBn = json.optString("city").trim()
-                        val principalBn = json.optString("principalSubdivision").trim()
+                        val localityBn = CityLocation.sanitizePlacePart(json.optString("locality"))
+                        val cBn = CityLocation.sanitizePlacePart(json.optString("city"))
+                        val principalBn = CityLocation.sanitizePlacePart(json.optString("principalSubdivision"))
                         val cntBn = json.optString("countryName").trim()
                         if (cityBn.isBlank()) cityBn = cBn.ifBlank { principalBn }
                         if (subBn.isBlank() && localityBn.isNotBlank() && localityBn != cityBn) {

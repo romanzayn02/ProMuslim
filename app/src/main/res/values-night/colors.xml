@@ -4,6 +4,8 @@
     <color name="widget_bg_start">#FF072A21</color>
     <color name="widget_bg_end">#FF0E3D30</color>
     <color name="widget_stroke">#4D6FE3BF</color>
+    <color name="widget_frosted_bg">#88071E18</color>
+    <color name="widget_frosted_stroke">#556FE3BF</color>
     <color name="widget_eyebrow_text">#FFEDC468</color>
     <color name="widget_title_text">#FFF2F7F5</color>
     <color name="widget_time_text">#FF6FE3BF</color>

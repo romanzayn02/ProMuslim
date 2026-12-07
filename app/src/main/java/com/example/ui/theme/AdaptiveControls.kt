@@ -1,5 +1,8 @@
 package com.example.ui.theme
 
+import android.graphics.Matrix
+import android.graphics.Path as AndroidPath
+import android.graphics.RectF
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -29,7 +32,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -51,16 +60,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.toPath
 import com.example.domain.model.DesignStyle
 import kotlin.math.roundToInt
 
@@ -176,9 +191,11 @@ fun AdaptiveSwitch(
 ) {
     val style = LocalDesignStyle.current
     val isDark = LocalIsDarkTheme.current
+    val glassConfig = LocalLiquidGlassConfig.current
     val cs = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
     val isGlass = forceLiquidGlass ?: (style == DesignStyle.LIQUID_GLASS)
+    val glassSpecularScale = if (glassConfig.specularEnabled) 1f else 0.20f
 
     val interactionSource = remember { MutableInteractionSource() }
     val toggleModifier = modifier
@@ -207,8 +224,8 @@ fun AdaptiveSwitch(
         val trackColor by animateColorAsState(
             targetValue = when {
                 checked -> cs.primary.copy(alpha = if (isDark) 0.72f else 0.84f)
-                isDark -> Color.White.copy(alpha = 0.14f)
-                else -> cs.surfaceContainerHighest.copy(alpha = 0.72f)
+                isDark -> Color.White.copy(alpha = 0.10f + 0.08f * glassConfig.safeFrost)
+                else -> cs.surfaceContainerHighest.copy(alpha = 0.56f + 0.24f * glassConfig.safeFrost)
             },
             animationSpec = ProMuslimMotion.effectsSmooth(),
             label = "glassSwitchTrack"
@@ -234,8 +251,8 @@ fun AdaptiveSwitch(
                     width = 0.9.dp,
                     brush = Brush.linearGradient(
                         listOf(
-                            Color.White.copy(alpha = if (isDark) 0.36f else 0.86f),
-                            Color.White.copy(alpha = if (isDark) 0.10f else 0.28f)
+                            Color.White.copy(alpha = (if (isDark) 0.36f else 0.86f) * glassSpecularScale),
+                            Color.White.copy(alpha = (if (isDark) 0.10f else 0.28f) * glassSpecularScale)
                         )
                     ),
                     shape = CircleShape
@@ -264,7 +281,7 @@ fun AdaptiveSwitch(
                     )
                     .border(
                         width = 0.8.dp,
-                        color = Color.White.copy(alpha = if (isDark) 0.55f else 0.95f),
+                        color = Color.White.copy(alpha = (if (isDark) 0.55f else 0.95f) * glassSpecularScale),
                         shape = CircleShape
                     )
             )
@@ -351,6 +368,7 @@ fun AdaptiveSlider(
 ) {
     val style = LocalDesignStyle.current
     val isDark = LocalIsDarkTheme.current
+    val glassConfig = LocalLiquidGlassConfig.current
     val cs = MaterialTheme.colorScheme
     val isGlass = forceLiquidGlass ?: (style == DesignStyle.LIQUID_GLASS)
 
@@ -419,7 +437,7 @@ fun AdaptiveSlider(
             val h = size.height
             if (w < 4f || h < 4f) return@Canvas
             val midY = h / 2f
-            val dotCount = if (steps in 2..14) steps + 2 else 11
+            val dotCount = if (steps in 1..20) steps + 2 else 11
 
             if (isGlass) {
                 // Liquid Glass Slider: sleek 6dp glowing bar + dots + frosted crystal pill thumb
@@ -463,19 +481,28 @@ fun AdaptiveSlider(
                     size = Size(thumbW, thumbH),
                     cornerRadius = thumbCorner
                 )
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = if (isDark) 0.34f else 0.72f),
-                            Color.Transparent
+                if (glassConfig.specularEnabled) {
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                Color.White.copy(alpha = if (isDark) 0.36f else 0.76f),
+                                Color.Transparent
+                            ),
+                            startY = thumbTopLeft.y,
+                            endY = thumbTopLeft.y + thumbH * 0.6f
                         ),
-                        startY = thumbTopLeft.y,
-                        endY = thumbTopLeft.y + thumbH * 0.6f
-                    ),
-                    topLeft = thumbTopLeft,
-                    size = Size(thumbW, thumbH),
-                    cornerRadius = thumbCorner
-                )
+                        topLeft = thumbTopLeft,
+                        size = Size(thumbW, thumbH),
+                        cornerRadius = thumbCorner
+                    )
+                    drawRoundRect(
+                        color = Color.White.copy(alpha = if (isDark) 0.48f else 0.88f),
+                        topLeft = thumbTopLeft,
+                        size = Size(thumbW, thumbH),
+                        cornerRadius = thumbCorner,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.85.dp.toPx())
+                    )
+                }
             } else {
                 // M3 Expressive Segmented Dot-Track Slider with crisp vertical handle bar
                 val trackH = 14.dp.toPx()
@@ -529,33 +556,80 @@ fun AdaptiveSlider(
     }
 }
 
+@Composable
+fun AdaptiveSheetCloseButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = cs.surfaceContainerHigh,
+        modifier = modifier.size(34.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Close",
+                tint = cs.onSurfaceVariant,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
 /**
- * Unified top drag-handle & subtitle header wrapper for all ModalBottomSheets across the app.
+ * Unified top drag-handle & optional close button wrapper for ModalBottomSheets across the app.
  */
 @Composable
-fun AdaptiveSheetDragHandle() {
+fun AdaptiveSheetDragHandle(onClose: (() -> Unit)? = null) {
     val style = LocalDesignStyle.current
     val isDark = LocalIsDarkTheme.current
     val cs = MaterialTheme.colorScheme
+    val barColor = if (style == DesignStyle.LIQUID_GLASS) {
+        if (isDark) Color.White.copy(alpha = 0.34f) else cs.onSurfaceVariant.copy(alpha = 0.28f)
+    } else {
+        cs.onSurfaceVariant.copy(alpha = 0.36f)
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 10.dp, bottom = 6.dp),
-        contentAlignment = Alignment.Center
+            .padding(
+                start = 16.dp,
+                end = 12.dp,
+                top = if (onClose != null) 8.dp else 10.dp,
+                bottom = if (onClose != null) 4.dp else 6.dp
+            )
     ) {
         Box(
             modifier = Modifier
+                .align(Alignment.Center)
                 .width(40.dp)
                 .height(4.5.dp)
                 .clip(CircleShape)
-                .background(
-                    if (style == DesignStyle.LIQUID_GLASS) {
-                        if (isDark) Color.White.copy(alpha = 0.34f) else cs.onSurfaceVariant.copy(alpha = 0.28f)
-                    } else {
-                        cs.onSurfaceVariant.copy(alpha = 0.36f)
-                    }
-                )
+                .background(barColor)
         )
+        if (onClose != null) {
+            Surface(
+                onClick = onClose,
+                shape = CircleShape,
+                color = cs.surfaceContainerHigh,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .size(34.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = cs.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -579,6 +653,108 @@ fun AdaptiveInfoBadgePill(
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
             color = contentColor,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+        )
+    }
+}
+
+/**
+ * Scales a [Morph] between two normalized [androidx.graphics.shapes.RoundedPolygon] shapes
+ * to fit the target Compose container bounds cleanly.
+ */
+class MorphShape(
+    private val morph: Morph,
+    private val percentage: Float
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline {
+        val androidPath = morph.toPath(percentage.coerceIn(0f, 1f), AndroidPath())
+        val bounds = RectF()
+        androidPath.computeBounds(bounds, true)
+        val matrix = Matrix()
+        val targetRect = RectF(0f, 0f, size.width, size.height)
+        if (bounds.left >= -0.05f && bounds.top >= -0.05f && bounds.right <= 1.05f && bounds.bottom <= 1.05f) {
+            matrix.setRectToRect(RectF(0f, 0f, 1f, 1f), targetRect, Matrix.ScaleToFit.CENTER)
+        } else if (!bounds.isEmpty) {
+            matrix.setRectToRect(bounds, targetRect, Matrix.ScaleToFit.CENTER)
+        }
+        androidPath.transform(matrix)
+        return Outline.Generic(androidPath.asComposePath())
+    }
+}
+
+/**
+ * Dual-engine indeterminate loading indicator:
+ * - M3 Expressive: native shape-morphing [LoadingIndicator] / [ContainedLoadingIndicator].
+ * - Liquid Glass: clean thin [CircularProgressIndicator].
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun AdaptiveLoadingIndicator(
+    modifier: Modifier = Modifier,
+    contained: Boolean = false,
+    color: Color = MaterialTheme.colorScheme.primary
+) {
+    val style = LocalDesignStyle.current
+    if (style == DesignStyle.M3_EXPRESSIVE) {
+        if (contained) {
+            ContainedLoadingIndicator(
+                modifier = modifier,
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                indicatorColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        } else {
+            LoadingIndicator(
+                modifier = modifier,
+                color = color
+            )
+        }
+    } else {
+        CircularProgressIndicator(
+            modifier = modifier,
+            color = color,
+            strokeWidth = 2.2.dp
+        )
+    }
+}
+
+/**
+ * Dual-engine linear progress bar:
+ * - M3 Expressive: official [LinearWavyProgressIndicator].
+ * - Liquid Glass: sleek capsule [LinearProgressIndicator].
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun AdaptiveLinearProgressBar(
+    progress: Float,
+    color: Color,
+    trackColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val style = LocalDesignStyle.current
+    val clamped = progress.coerceIn(0f, 1f)
+    if (style == DesignStyle.M3_EXPRESSIVE) {
+        LinearWavyProgressIndicator(
+            progress = { clamped },
+            modifier = modifier
+                .fillMaxWidth()
+                .height(10.dp),
+            color = color,
+            trackColor = trackColor,
+            wavelength = 20.dp,
+            waveSpeed = 10.dp
+        )
+    } else {
+        LinearProgressIndicator(
+            progress = { clamped },
+            modifier = modifier
+                .fillMaxWidth()
+                .height(7.dp)
+                .clip(RoundedCornerShape(50)),
+            color = color,
+            trackColor = trackColor
         )
     }
 }

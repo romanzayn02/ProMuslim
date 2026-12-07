@@ -20,6 +20,7 @@ import com.example.domain.model.TasbihHapticStyle
 import com.example.domain.model.TasbihTapSound
 import com.example.domain.model.ThemePreference
 import com.example.domain.model.WaqtMinuteOffsets
+import com.example.domain.model.WidgetBackgroundStyle
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -76,10 +77,11 @@ object SettingsCloudSerializer {
         root.put("use24HourFormat", s.use24HourFormat)
         root.put("themePreference", s.themePreference.code)
         root.put("designStyle", s.designStyle.code)
+        root.put("widgetBackgroundStyle", s.widgetBackgroundStyle.code)
         root.put("colorPalette", s.colorPalette.code)
         root.put("liquidGlassConfig", JSONObject().apply {
-            put("frost", s.liquidGlassConfig.frost.toDouble().takeIf { it.isFinite() } ?: 0.2)
-            put("optics", s.liquidGlassConfig.optics.toDouble().takeIf { it.isFinite() } ?: 0.2)
+            put("frost", s.liquidGlassConfig.frost.toDouble().takeIf { it.isFinite() } ?: 0.80)
+            put("optics", s.liquidGlassConfig.optics.toDouble().takeIf { it.isFinite() } ?: 0.65)
             put("specularEnabled", s.liquidGlassConfig.specularEnabled)
         })
         root.put("onlyProperSalahTimes", s.onlyProperSalahTimes)
@@ -232,11 +234,11 @@ object SettingsCloudSerializer {
 
         val glassObj = root.optJSONObject("liquidGlassConfig")
         val liquidGlassConfig = if (glassObj != null) {
+            val rawFrost = glassObj.optDouble("frost", currentLocal.liquidGlassConfig.frost.toDouble()).toFloat()
+            val rawOptics = glassObj.optDouble("optics", currentLocal.liquidGlassConfig.optics.toDouble()).toFloat()
             LiquidGlassConfig(
-                frost = glassObj.optDouble("frost", currentLocal.liquidGlassConfig.frost.toDouble())
-                    .toFloat().coerceIn(0f, 1f),
-                optics = glassObj.optDouble("optics", currentLocal.liquidGlassConfig.optics.toDouble())
-                    .toFloat().coerceIn(0f, 1f),
+                frost = (if (rawFrost.isFinite()) rawFrost else 0.80f).coerceIn(0f, 1f),
+                optics = (if (rawOptics.isFinite()) rawOptics else 0.65f).coerceIn(0f, 1f),
                 specularEnabled = glassObj.optBoolean("specularEnabled", currentLocal.liquidGlassConfig.specularEnabled)
             )
         } else {
@@ -350,7 +352,7 @@ object SettingsCloudSerializer {
                 showPillSunset = hObj.optBoolean("showPillSunset", c.showPillSunset),
                 heroDensity = HeroCardDensity.fromCode(hObj.optInt("heroDensity", c.heroDensity.code)),
                 heroFontScale = hObj.optDouble("heroFontScale", c.heroFontScale.toDouble())
-                    .toFloat().coerceIn(0.85f, 1.25f),
+                    .toFloat().let { if (it.isFinite()) it else c.heroFontScale }.coerceIn(0.85f, 1.25f),
                 showPrayerTimesHeading = hObj.optBoolean("showPrayerTimesHeading", c.showPrayerTimesHeading),
                 showActiveWaqtDot = hObj.optBoolean("showActiveWaqtDot", c.showActiveWaqtDot),
                 showPrayerArabicTitle = hObj.optBoolean("showPrayerArabicTitle", c.showPrayerArabicTitle),
@@ -402,9 +404,9 @@ object SettingsCloudSerializer {
                 root.optInt("highLatitudeRule", currentLocal.highLatitudeRule.code)
             ),
             customFajrAngle = root.optDouble("customFajrAngle", currentLocal.customFajrAngle)
-                .coerceIn(10.0, 24.0),
+                .let { if (it.isFinite()) it else currentLocal.customFajrAngle }.coerceIn(10.0, 24.0),
             customIshaAngle = root.optDouble("customIshaAngle", currentLocal.customIshaAngle)
-                .coerceIn(10.0, 24.0),
+                .let { if (it.isFinite()) it else currentLocal.customIshaAngle }.coerceIn(10.0, 24.0),
             hijriDayOffset = root.optInt("hijriDayOffset", currentLocal.hijriDayOffset).coerceIn(-2, 2),
             sahriWarningMinutes = root.optInt("sahriWarningMinutes", currentLocal.sahriWarningMinutes)
                 .coerceIn(0, 10),
@@ -418,13 +420,16 @@ object SettingsCloudSerializer {
             designStyle = DesignStyle.fromCode(
                 root.optInt("designStyle", currentLocal.designStyle.code)
             ),
+            widgetBackgroundStyle = WidgetBackgroundStyle.fromCode(
+                root.optInt("widgetBackgroundStyle", currentLocal.widgetBackgroundStyle.code)
+            ),
             onlyProperSalahTimes = root.optBoolean("onlyProperSalahTimes", currentLocal.onlyProperSalahTimes),
             showForbiddenOnHome = root.optBoolean("showForbiddenOnHome", currentLocal.showForbiddenOnHome),
             showNaflOnHome = root.optBoolean("showNaflOnHome", currentLocal.showNaflOnHome),
             showTrackerOnHome = root.optBoolean("showTrackerOnHome", currentLocal.showTrackerOnHome),
             lastRead = lastRead,
             arabicFontSizeSp = root.optDouble("arabicFontSizeSp", currentLocal.arabicFontSizeSp.toDouble())
-                .toFloat().coerceIn(20f, 42f),
+                .toFloat().let { if (it.isFinite()) it else currentLocal.arabicFontSizeSp }.coerceIn(20f, 42f),
             tasbihPresetId = root.optString("tasbihPresetId", currentLocal.tasbihPresetId).ifBlank { "subhanallah" },
             tasbihTarget = root.optInt("tasbihTarget", currentLocal.tasbihTarget).coerceIn(0, 10000),
             tasbihCurrent = root.optInt("tasbihCurrent", currentLocal.tasbihCurrent).coerceAtLeast(0),

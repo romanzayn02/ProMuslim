@@ -6,8 +6,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -33,6 +35,7 @@ val LocalDesignStyle = compositionLocalOf { DesignStyle.M3_EXPRESSIVE }
 val LocalIsDarkTheme = compositionLocalOf { false }
 val LocalLiquidGlassConfig = compositionLocalOf { LiquidGlassConfig() }
 val LocalColorPalette = compositionLocalOf { AppColorPalette.DYNAMIC_MATERIAL_YOU }
+val LocalArabicFontSizeSp = compositionLocalOf { 28f }
 
 /**
  * Centralized Material 3 Expressive motion physics tokens used uniformly across every
@@ -158,6 +161,7 @@ fun resolvePaletteColorScheme(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ProMuslimTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -166,6 +170,7 @@ fun ProMuslimTheme(
     liquidGlassConfig: LiquidGlassConfig = LiquidGlassConfig(),
     appLanguage: AppLanguage = AppLanguage.BANGLA,
     useBanglaDigits: Boolean = appLanguage == AppLanguage.BANGLA,
+    arabicFontSizeSp: Float = 28f,
     content: @Composable () -> Unit
 ) {
     val colorScheme = resolvePaletteColorScheme(palette = colorPalette, darkTheme = darkTheme)
@@ -186,10 +191,16 @@ fun ProMuslimTheme(
         LocalDesignStyle provides designStyle,
         LocalIsDarkTheme provides darkTheme,
         LocalLiquidGlassConfig provides liquidGlassConfig,
-        LocalColorPalette provides colorPalette
+        LocalColorPalette provides colorPalette,
+        LocalArabicFontSizeSp provides arabicFontSizeSp
     ) {
-        MaterialTheme(
+        MaterialExpressiveTheme(
             colorScheme = colorScheme,
+            motionScheme = if (designStyle == DesignStyle.M3_EXPRESSIVE) {
+                MotionScheme.expressive()
+            } else {
+                MotionScheme.standard()
+            },
             typography = appTypography,
             shapes = shapes
         ) {

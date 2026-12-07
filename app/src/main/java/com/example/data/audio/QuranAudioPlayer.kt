@@ -196,13 +196,17 @@ class QuranAudioPlayer(
 
     fun togglePauseResume() {
         runOnMain {
-            val player = activePlayer ?: return@runOnMain
+            var player = activePlayer ?: return@runOnMain
             runCatching {
-                if (player.isPlaying || player.playWhenReady) {
+                if (isCrossfading || player.isPlaying || player.playWhenReady) {
+                    if (isCrossfading && standbyPlayer != null) {
+                        promoteStandbyImmediately(currentIndex, generationCounter.get())
+                        player = activePlayer ?: player
+                    }
                     player.pause()
                     standbyPlayer?.pause()
-                    cancelCrossfadeRampOnly()
-                    activePlayer?.volume = 1f
+                    cancelCrossfadeJobs()
+                    player.volume = 1f
                     _playbackState.value = _playbackState.value.copy(isPlaying = false, isBuffering = false)
                 } else {
                     player.volume = 1f
@@ -490,6 +494,10 @@ class QuranAudioPlayer(
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
+                    if (isCrossfading && standbyPlayer === deck) {
+                        cancelCrossfadeRampOnly()
+                        runCatching { activePlayer?.volume = 1f }
+                    }
                     if (standbyPlayer === deck) {
                         releaseStandbyPlayer()
                     }
@@ -533,7 +541,7 @@ class QuranAudioPlayer(
                                 outgoing = active,
                                 incoming = standby,
                                 incomingIndex = nextIdx,
-                                fadeDurationMs = remaining.coerceIn(120L, fadeMs),
+                                fadeDurationMs = remaining.coerceIn(minOf(50L, fadeMs), fadeMs),
                                 generation = generation
                             )
                         }
@@ -564,32 +572,44 @@ class QuranAudioPlayer(
 
             val startTime = System.currentTimeMillis()
             while (isActive && generationCounter.get() == generation) {
+                if (standbyPlayer !== incoming || activePlayer !== outgoing) {
+                    isCrossfading = false
+                    return@launch
+                }
                 val elapsed = (System.currentTimeMillis() - startTime).coerceAtLeast(0L)
                 val t = (elapsed.toFloat() / fadeDurationMs.toFloat()).coerceIn(0f, 1f)
                 val angle = (t * PI * 0.5).toFloat()
                 // Equal-power cosine/sine curve prevents perceived loudness dip in the middle of the fade
-                outgoing.volume = cos(angle).coerceIn(0f, 1f)
-                incoming.volume = sin(angle).coerceIn(0f, 1f)
+                val volumeUpdated = runCatching {
+                    outgoing.volume = cos(angle).coerceIn(0f, 1f)
+                    incoming.volume = sin(angle).coerceIn(0f, 1f)
+                }.isSuccess
+                if (!volumeUpdated) {
+                    isCrossfading = false
+                    return@launch
+                }
                 if (t >= 1f) break
                 delay(16L)
             }
 
-            if (generationCounter.get() != generation) {
+            if (generationCounter.get() != generation || standbyPlayer !== incoming || activePlayer !== outgoing) {
                 isCrossfading = false
                 return@launch
             }
 
-            incoming.volume = 1f
-            standbyListener?.let { incoming.removeListener(it) }
-            standbyListener = null
-            standbyPlayer = null
-            standbyPreparedIndex = -1
-            standbyReady = false
-            activePlayer = incoming
-            releasePlayerSafe(outgoing)
-            incoming.setAudioAttributes(quranAudioAttributes, /* handleAudioFocus = */ true)
-            incoming.setHandleAudioBecomingNoisy(true)
-            incoming.addListener(createDualDeckActiveListener(incoming, generation))
+            runCatching {
+                incoming.volume = 1f
+                standbyListener?.let { incoming.removeListener(it) }
+                standbyListener = null
+                standbyPlayer = null
+                standbyPreparedIndex = -1
+                standbyReady = false
+                activePlayer = incoming
+                releasePlayerSafe(outgoing)
+                incoming.setAudioAttributes(quranAudioAttributes, /* handleAudioFocus = */ true)
+                incoming.setHandleAudioBecomingNoisy(true)
+                incoming.addListener(createDualDeckActiveListener(incoming, generation))
+            }
             isCrossfading = false
 
             prefetchAheadUrls(incomingIndex + 1, generation)

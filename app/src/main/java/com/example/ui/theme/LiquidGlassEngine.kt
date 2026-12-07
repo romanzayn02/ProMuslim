@@ -312,6 +312,7 @@ fun Modifier.softGlassFloatingShadow(
     yOffset: Dp = 5.dp,
     alpha: Float = if (isDark) 0.34f else 0.12f
 ): Modifier = composed {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return@composed this
     val cache = remember { SoftShadowCache() }
     val density = LocalDensity.current
     val blurPx = with(density) { blurRadius.toPx() }.coerceIn(1f, 64f)
@@ -387,6 +388,7 @@ uniform float uChromaticStrength;
 uniform float uZoom;
 uniform float uSaturation;
 uniform float uIsDark;
+uniform float uSpecularEnabled;
 uniform float4 uTintColor;
 
 float sdRoundedBox(float2 p, float2 b, float r) {
@@ -443,25 +445,33 @@ half4 main(float2 fragCoord) {
     // Calibrated smoked-obsidian (dark) or crystal-pearl (light) glass tint
     float3 tinted = mix(refracted, uTintColor.rgb, clamp(uTintColor.a, 0.0, 1.0));
 
-    // Clean Apple directional Fresnel specular highlight (top-left catchlight + subtle bottom bounce)
+    // Directional Fresnel specular highlight, inner glass meniscus depth, and curvature sheen
+    float specEnable = clamp(uSpecularEnabled, 0.0, 1.0);
     float rimMask = 1.0 - smoothstep(0.0, 2.0, distFromEdge);
-    float innerRimGlow = (1.0 - smoothstep(0.0, max(uBezelWidth * 0.55, 2.0), distFromEdge)) * 0.22;
+    float innerRimGlow = (1.0 - smoothstep(0.0, max(uBezelWidth * 0.55, 2.0), distFromEdge)) * 0.24;
     float topLeftLight = clamp(dot(normal, normalize(float2(-0.52, -0.85))) * 0.5 + 0.5, 0.0001, 1.0);
     float bottomBounce = clamp(dot(normal, normalize(float2(0.32, 0.95))) * 0.5 + 0.5, 0.0001, 1.0);
 
     float specStrength = uIsDark > 0.5
-        ? (rimMask * (0.06 + 0.28 * pow(topLeftLight, 2.2) + 0.07 * pow(bottomBounce, 2.6)) + innerRimGlow * 0.11 * topLeftLight)
-        : (rimMask * (0.18 + 0.42 * pow(topLeftLight, 1.9) + 0.10 * pow(bottomBounce, 2.3)) + innerRimGlow * 0.16 * topLeftLight);
+        ? (rimMask * (0.07 + 0.34 * pow(topLeftLight, 2.1) + 0.09 * pow(bottomBounce, 2.5)) + innerRimGlow * 0.14 * topLeftLight)
+        : (rimMask * (0.18 + 0.46 * pow(topLeftLight, 1.8) + 0.12 * pow(bottomBounce, 2.2)) + innerRimGlow * 0.18 * topLeftLight);
 
     // Subtle internal top curvature sheen
-    float topSheen = 1.0 - smoothstep(-halfSize.y, -halfSize.y + max(uSize.y * 0.40, 1.0), p.y);
-    float sheenAmount = uIsDark > 0.5 ? (topSheen * 0.045) : (topSheen * 0.14);
+    float topSheen = 1.0 - smoothstep(-halfSize.y, -halfSize.y + max(uSize.y * 0.42, 1.0), p.y);
+    float sheenAmount = uIsDark > 0.5 ? (topSheen * 0.055) : (topSheen * 0.15);
+
+    // Soft glass bevel thickness shading along bottom-right edge (stays even if specular is off)
+    float bevelShadow = rimMask * (1.0 - topLeftLight) * (uIsDark > 0.5 ? 0.06 : 0.04);
 
     // Micro frosted noise prevents 8-bit OLED gradient banding
     float grain = fract(sin(dot(localCoord, float2(12.9898, 78.233))) * 43758.5453) - 0.5;
     float grainScale = uIsDark > 0.5 ? 0.012 : 0.008;
 
-    float3 finalRgb = clamp(tinted + float3(specStrength + sheenAmount + grain * grainScale), 0.0, 1.0);
+    float3 finalRgb = clamp(
+        tinted + float3((specStrength + sheenAmount) * specEnable - bevelShadow + grain * grainScale),
+        0.0,
+        1.0
+    );
     return half4(finalRgb, 1.0);
 }
 """
@@ -489,6 +499,7 @@ private fun buildLiquidGlassApi33RenderEffect(
     zoom: Float,
     saturation: Float,
     isDark: Boolean,
+    specularEnabled: Boolean,
     tintColor: Color
 ): AndroidRenderEffect {
     val safeW = widthPx.coerceAtLeast(2f)
@@ -508,6 +519,7 @@ private fun buildLiquidGlassApi33RenderEffect(
     shader.setFloatUniform("uZoom", zoom.coerceIn(1f, 1.5f))
     shader.setFloatUniform("uSaturation", saturation.coerceIn(0.5f, 2.0f))
     shader.setFloatUniform("uIsDark", if (isDark) 1f else 0f)
+    shader.setFloatUniform("uSpecularEnabled", if (specularEnabled) 1f else 0f)
     shader.setFloatUniform(
         "uTintColor",
         tintColor.red.coerceIn(0f, 1f),
@@ -576,20 +588,19 @@ fun Modifier.liquidGlassBackdrop(
     val density = LocalDensity.current
     val sliceLayer = rememberGraphicsLayer()
     val drawCache = remember { LiquidGlassDrawCache() }
-    var placedOffsetInRoot by remember { mutableStateOf(Offset.Zero) }
 
-    val frostFactor = if (respectGlobalGlassConfig) (0.28f + 0.92f * glassConfig.safeFrost) else 1f
-    val opticsFactor = if (respectGlobalGlassConfig) (glassConfig.safeOptics * 1.35f) else 1f
+    val frostFactor = if (respectGlobalGlassConfig) (0.08f + 1.12f * glassConfig.safeFrost) else 1f
+    val opticsFactor = if (respectGlobalGlassConfig) (glassConfig.safeOptics * 1.45f) else 1f
     val specularOn = if (respectGlobalGlassConfig) glassConfig.specularEnabled else true
 
-    val effectiveBlur = (blurRadius.value * frostFactor).coerceIn(4f, 32f).dp
-    val effectiveRefraction = (refractionStrength.value * opticsFactor).coerceIn(0f, 26f).dp
-    val effectiveChroma = (chromaticDispersion.value * opticsFactor).coerceIn(0f, 4.8f).dp
-    val effectiveZoom = 1f + ((lensZoom - 1f) * opticsFactor.coerceIn(0f, 1.35f))
+    val effectiveBlur = (blurRadius.value * frostFactor).coerceIn(1.5f, 32f).dp
+    val effectiveRefraction = (refractionStrength.value * opticsFactor).coerceIn(0f, 30f).dp
+    val effectiveChroma = (chromaticDispersion.value * opticsFactor).coerceIn(0f, 5.5f).dp
+    val effectiveZoom = 1f + ((lensZoom - 1f) * opticsFactor.coerceIn(0f, 1.45f))
 
     // Frost also gently modulates glass milkiness/smoke opacity
-    val tintAlphaScale = if (respectGlobalGlassConfig) (0.68f + 0.44f * glassConfig.safeFrost) else 1f
-    val calibratedTint = tintColor.copy(alpha = (tintColor.alpha * tintAlphaScale).coerceIn(0.18f, 0.88f))
+    val tintAlphaScale = if (respectGlobalGlassConfig) (0.28f + 0.90f * glassConfig.safeFrost) else 1f
+    val calibratedTint = tintColor.copy(alpha = (tintColor.alpha * tintAlphaScale).coerceIn(0.08f, 0.88f))
 
     val blurPx = with(density) { effectiveBlur.toPx() }.coerceIn(1f, MAX_BLUR_RADIUS_PX)
     val refractionPx = with(density) { effectiveRefraction.toPx() }.coerceIn(0f, 96f)
@@ -604,7 +615,7 @@ fun Modifier.liquidGlassBackdrop(
     }
 
     val fresnelRimBrush = remember(isDark, accentRimColor, specularOn) {
-        val rimScale = if (specularOn) 1f else 0.35f
+        val rimScale = if (specularOn) 1f else 0.14f
         val topLeft = accentRimColor?.copy(alpha = (if (isDark) 0.72f else 0.64f) * rimScale)
             ?: if (isDark) Color.White.copy(alpha = 0.28f * rimScale) else Color.White.copy(alpha = 0.94f * rimScale)
         val mid = if (isDark) Color.White.copy(alpha = 0.08f * rimScale) else Color.White.copy(alpha = 0.40f * rimScale)
@@ -618,7 +629,7 @@ fun Modifier.liquidGlassBackdrop(
     }
 
     val topSheenBrush = remember(isDark, specularOn) {
-        val s = if (specularOn) 1f else 0.25f
+        val s = if (specularOn) 1f else 0f
         Brush.verticalGradient(
             colors = if (isDark) {
                 listOf(Color.White.copy(alpha = 0.09f * s), Color.Transparent)
@@ -633,20 +644,16 @@ fun Modifier.liquidGlassBackdrop(
             .onPlaced { coords ->
                 if (coords.isAttached) {
                     val pos = coords.positionInRoot()
-                    if (pos.x.isFinite() && pos.y.isFinite() &&
-                        (abs(pos.x - placedOffsetInRoot.x) >= 0.5f || abs(pos.y - placedOffsetInRoot.y) >= 0.5f)
-                    ) {
-                        placedOffsetInRoot = pos
+                    if (pos.x.isFinite() && pos.y.isFinite()) {
+                        drawCache.placedOffsetInRoot = pos
                     }
                 }
             }
             .onGloballyPositioned { coords ->
                 if (coords.isAttached) {
                     val pos = coords.positionInRoot()
-                    if (pos.x.isFinite() && pos.y.isFinite() &&
-                        (abs(pos.x - placedOffsetInRoot.x) >= 0.5f || abs(pos.y - placedOffsetInRoot.y) >= 0.5f)
-                    ) {
-                        placedOffsetInRoot = pos
+                    if (pos.x.isFinite() && pos.y.isFinite()) {
+                        drawCache.placedOffsetInRoot = pos
                     }
                 }
             }
@@ -683,25 +690,26 @@ fun Modifier.liquidGlassBackdrop(
                 }
             }
 
-            val canSampleLive = backdropState != null &&
-                backdropState.hasRecorded &&
-                !backdropState.isRecordingNow &&
-                !backdropState.layer.isReleased &&
-                !sliceLayer.isReleased &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            val activeBackdrop = backdropState?.takeIf {
+                it.hasRecorded &&
+                    !it.isRecordingNow &&
+                    !it.layer.isReleased &&
+                    !sliceLayer.isReleased &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            }
 
             var renderedGpuGlass = false
-            if (canSampleLive && backdropState != null) {
+            if (activeBackdrop != null) {
                 try {
-                    val myPos = overridePositionInRootProvider?.invoke() ?: placedOffsetInRoot
-                    val relX = myPos.x - backdropState.hostOffsetInRoot.x
-                    val relY = myPos.y - backdropState.hostOffsetInRoot.y
+                    val myPos = overridePositionInRootProvider?.invoke() ?: drawCache.placedOffsetInRoot
+                    val relX = myPos.x - activeBackdrop.hostOffsetInRoot.x
+                    val relY = myPos.y - activeBackdrop.hostOffsetInRoot.y
                     val intW = w.roundToInt().coerceAtLeast(1)
                     val intH = h.roundToInt().coerceAtLeast(1)
 
-                    val preBlurredLayer = backdropState.blurredLayer
+                    val preBlurredLayer = activeBackdrop.blurredLayer
                     val usePreBlurred = !useLiveContentBackdrop &&
-                        backdropState.hasPreBlurred &&
+                        activeBackdrop.hasPreBlurred &&
                         preBlurredLayer != null &&
                         !preBlurredLayer.isReleased
 
@@ -724,11 +732,13 @@ fun Modifier.liquidGlassBackdrop(
                             heightBucket = intH / 2,
                             padPx = padPx,
                             cornerBucket = (drawCache.approxCornerPx / 2f).roundToInt(),
+                            bezelBucket = bezelPx.roundToInt(),
                             blurBucket = if (usePreBlurred) 0 else blurPx.roundToInt(),
                             refractionBucket = (refractionPx * 2f).roundToInt(),
                             chromaBucket = (chromaPx * 4f).roundToInt(),
                             zoomBucket = (effectiveZoom * 200f).roundToInt(),
                             isDark = isDark,
+                            specularEnabled = specularOn,
                             tintArgb = calibratedTint.toArgb(),
                             usedAgsl = useAgsl
                         )
@@ -755,6 +765,7 @@ fun Modifier.liquidGlassBackdrop(
                                         zoom = effectiveZoom,
                                         saturation = saturation,
                                         isDark = isDark,
+                                        specularEnabled = specularOn,
                                         tintColor = calibratedTint
                                     ).asComposeRenderEffect()
                                     agslApplied = true
@@ -776,7 +787,7 @@ fun Modifier.liquidGlassBackdrop(
                             // Neutral fallback base (only ever exposed if overscan extends outside root bounds)
                             drawRect(color = if (isDark) Color(0xFF070C11) else Color(0xFFE8F0F5))
 
-                            if (usePreBlurred && preBlurredLayer != null && !preBlurredLayer.isReleased) {
+                            if (usePreBlurred && preBlurredLayer != null) {
                                 translate(left = padPx - relX, top = padPx - relY) {
                                     drawLayer(preBlurredLayer)
                                 }
@@ -784,7 +795,7 @@ fun Modifier.liquidGlassBackdrop(
                                 // Composite ambient wallpaper behind live content so transparent list gaps never go black
                                 if (useLiveContentBackdrop &&
                                     ambientState != null &&
-                                    ambientState !== backdropState &&
+                                    ambientState !== activeBackdrop &&
                                     ambientState.hasRecorded &&
                                     !ambientState.isRecordingNow &&
                                     !ambientState.layer.isReleased
@@ -797,9 +808,9 @@ fun Modifier.liquidGlassBackdrop(
                                         }
                                     }
                                 }
-                                if (!backdropState.layer.isReleased) {
+                                if (!activeBackdrop.layer.isReleased) {
                                     translate(left = padPx - relX, top = padPx - relY) {
-                                        drawLayer(backdropState.layer)
+                                        drawLayer(activeBackdrop.layer)
                                     }
                                 }
                             }
@@ -839,6 +850,7 @@ fun Modifier.liquidGlassBackdrop(
 }
 
 private class LiquidGlassDrawCache {
+    var placedOffsetInRoot: Offset = Offset.Zero
     var lastSize: Size = Size.Unspecified
     var lastShape: Shape? = null
     var lastLayoutDirection: LayoutDirection? = null
@@ -873,11 +885,13 @@ private data class LiquidEffectCacheKey(
     val heightBucket: Int,
     val padPx: Int,
     val cornerBucket: Int,
+    val bezelBucket: Int,
     val blurBucket: Int,
     val refractionBucket: Int,
     val chromaBucket: Int,
     val zoomBucket: Int,
     val isDark: Boolean,
+    val specularEnabled: Boolean,
     val tintArgb: Int,
     val usedAgsl: Boolean
 )

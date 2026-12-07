@@ -535,7 +535,8 @@ class PrayerAlertScheduler(private val context: Context) {
         internal fun buildDayScheduleForOffset(
             settings: UserSettingsSnapshot,
             referenceNowMillis: Long,
-            dayDelta: Int
+            dayDelta: Int,
+            isViewingToday: Boolean = false
         ): DailyPrayerSchedule {
             val tz = settings.location.resolveTimeZone()
             val targetCal = Calendar.getInstance(tz).apply {
@@ -545,20 +546,27 @@ class PrayerAlertScheduler(private val context: Context) {
             val prevCal = (targetCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
             val nextCal = (targetCal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1) }
 
-            fun solarFor(cal: Calendar) = SolarPrayerCalculator.calculateSolarDayTimings(
-                year = cal.get(Calendar.YEAR),
-                month1Based = cal.get(Calendar.MONTH) + 1,
-                day = cal.get(Calendar.DAY_OF_MONTH),
-                latitude = settings.location.latitude,
-                longitude = settings.location.longitude,
-                timeZoneOffsetHours = tz.getOffset(cal.timeInMillis) / 3_600_000.0,
-                method = settings.calculationMethod,
-                madhab = settings.asrMadhab,
-                highLatRule = settings.highLatitudeRule,
-                customFajrAngle = settings.customFajrAngle,
-                customIshaAngle = settings.customIshaAngle,
-                altitudeMeters = settings.location.altitudeMeters
-            )
+            fun solarFor(cal: Calendar) = (cal.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, 12)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }.let { noonCal ->
+                SolarPrayerCalculator.calculateSolarDayTimings(
+                    year = cal.get(Calendar.YEAR),
+                    month1Based = cal.get(Calendar.MONTH) + 1,
+                    day = cal.get(Calendar.DAY_OF_MONTH),
+                    latitude = settings.location.latitude,
+                    longitude = settings.location.longitude,
+                    timeZoneOffsetHours = tz.getOffset(noonCal.timeInMillis) / 3_600_000.0,
+                    method = settings.calculationMethod,
+                    madhab = settings.asrMadhab,
+                    highLatRule = settings.highLatitudeRule,
+                    customFajrAngle = settings.customFajrAngle,
+                    customIshaAngle = settings.customIshaAngle,
+                    altitudeMeters = settings.location.altitudeMeters
+                )
+            }
 
             val todaySolar = solarFor(targetCal)
             val prevSolar = solarFor(prevCal)
@@ -589,7 +597,7 @@ class PrayerAlertScheduler(private val context: Context) {
                 completedIds = emptySet(),
                 isLive = false,
                 hijriDayOffset = settings.hijriDayOffset,
-                isViewingToday = false,
+                isViewingToday = isViewingToday,
                 prevDayTimings24h = prevSolar.prayerTimings24h,
                 nextDayTimings24h = nextSolar.prayerTimings24h,
                 rawZawalStart24h = todaySolar.zawalStart24h,

@@ -8,6 +8,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
+import android.util.SizeF
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
@@ -18,6 +20,7 @@ import com.example.data.local.UserSettingsSnapshot
 import com.example.domain.localization.AppStrings
 import com.example.domain.model.AppLanguage
 import com.example.domain.model.PrayerName
+import com.example.domain.model.WidgetBackgroundStyle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,6 +40,25 @@ class PrayerWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
+        val pendingResult = goAsync()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        scope.launch {
+            try {
+                refreshAllWidgets(context.applicationContext)
+            } finally {
+                pendingResult.finish()
+                scope.cancel()
+            }
+        }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
         val pendingResult = goAsync()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         scope.launch {
@@ -102,10 +124,49 @@ class PrayerWidgetProvider : AppWidgetProvider() {
             }
 
             val computed = computeWidgetDisplayModel(settings, now)
-            val views = buildRemoteViews(appCtx, settings, computed)
+            val isTransparent = settings.widgetBackgroundStyle == WidgetBackgroundStyle.TRANSPARENT
+            val compactLayout = if (isTransparent) {
+                R.layout.widget_next_prayer_transparent
+            } else {
+                R.layout.widget_next_prayer
+            }
+            val tallLayout = if (isTransparent) {
+                R.layout.widget_next_prayer_tall_transparent
+            } else {
+                R.layout.widget_next_prayer_tall
+            }
+            val compactViews = buildViewsForLayout(
+                context = appCtx,
+                layoutResId = compactLayout,
+                hasEyebrow = false,
+                settings = settings,
+                model = computed
+            )
+            val tallViews = buildViewsForLayout(
+                context = appCtx,
+                layoutResId = tallLayout,
+                hasEyebrow = true,
+                settings = settings,
+                model = computed
+            )
 
-            for (widgetId in ids) {
-                manager.updateAppWidget(widgetId, views)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val responsiveViews = RemoteViews(
+                    mapOf(
+                        SizeF(160f, 44f) to compactViews,
+                        SizeF(160f, 84f) to tallViews
+                    )
+                )
+                for (widgetId in ids) {
+                    manager.updateAppWidget(widgetId, responsiveViews)
+                }
+            } else {
+                for (widgetId in ids) {
+                    val minHeightDp = manager.getAppWidgetOptions(widgetId)
+                        .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+                    val chosenViews = if (minHeightDp >= 84) tallViews else compactViews
+                    manager.updateAppWidget(widgetId, chosenViews)
+                }
             }
 
             if (computed.nextBoundaryRefreshMillis > now + 2_000L) {
@@ -130,9 +191,12 @@ class PrayerWidgetProvider : AppWidgetProvider() {
 
         private data class WidgetDisplayModel(
             val eyebrow: String,
+            val currentLabel: String,
+            val currentPrayerName: String,
+            val currentTimeDetail: String,
+            val nextLabel: String,
             val nextPrayerName: String,
             val nextPrayerTime: String,
-            val subtext: String,
             val isSuspended: Boolean,
             val mutePillLabel: String,
             val nextBoundaryRefreshMillis: Long
@@ -150,7 +214,8 @@ class PrayerWidgetProvider : AppWidgetProvider() {
             val todaySchedule = PrayerAlertScheduler.buildDayScheduleForOffset(
                 settings = settings,
                 referenceNowMillis = nowMillis,
-                dayDelta = 0
+                dayDelta = 0,
+                isViewingToday = true
             )
             val tomorrowSchedule = PrayerAlertScheduler.buildDayScheduleForOffset(
                 settings = settings,
@@ -158,23 +223,16 @@ class PrayerWidgetProvider : AppWidgetProvider() {
                 dayDelta = 1
             )
 
-            val activeWaqt = todaySchedule.obligatoryWaqts.firstOrNull {
+            val activeForbidden = todaySchedule.activeForbiddenSlot?.takeIf { it.id != "SUNSET" }
+            val activeWaqt = todaySchedule.activeRunningWaqt ?: todaySchedule.obligatoryWaqts.firstOrNull {
                 nowMillis in it.startMillis until it.endMillis
             }
             val nextWaqt = todaySchedule.obligatoryWaqts.firstOrNull { it.startMillis > nowMillis }
                 ?: tomorrowSchedule.obligatoryWaqts.firstOrNull { it.prayer == PrayerName.FAJR }
                 ?: todaySchedule.obligatoryWaqts.first()
 
-            val cityShort = settings.location.displayLabel(lang)
-            val eyebrow = AppStrings.tr(
-                lang,
-                "পরবর্তী ওয়াক্ত • $cityShort",
-                "NEXT PRAYER • $cityShort"
-            )
-            val nextPrayerName = nextWaqt.prayer.title(lang)
-            val nextPrayerTime = AppStrings.digits(nextWaqt.startFormatted, useBnDigits)
-
-            val subtext = when {
+            val cityShort = settings.location.compactHeaderLabel(lang)
+            val eyebrow = when {
                 isSuspended && alerts.isTimedSuspendActive(nowMillis) -> {
                     val resumeStr = AppStrings.digits(
                         PrayerAlertScheduler.formatResumeClockTime(
@@ -184,48 +242,42 @@ class PrayerWidgetProvider : AppWidgetProvider() {
                         ),
                         useBnDigits
                     )
-                    AppStrings.tr(
-                        lang,
-                        "স্থগিত • চালু হবে $resumeStr",
-                        "Paused until $resumeStr"
-                    )
+                    AppStrings.tr(lang, "$cityShort • স্থগিত ($resumeStr পর্যন্ত)", "$cityShort • Paused until $resumeStr")
                 }
-                isSuspended -> {
-                    AppStrings.tr(
-                        lang,
-                        "সব এলার্ট স্থগিত • ট্যাপে চালু করুন",
-                        "Alerts paused • Tap pill to resume"
-                    )
+                isSuspended -> AppStrings.tr(lang, "$cityShort • এলার্ট স্থগিত", "$cityShort • Alerts paused")
+                else -> cityShort
+            }
+
+            val currentLabel: String
+            val currentPrayerName: String
+            val currentTimeDetail: String
+            when {
+                activeForbidden != null -> {
+                    currentLabel = AppStrings.tr(lang, "নিষিদ্ধ", "AVOID")
+                    currentPrayerName = AppStrings.tr(lang, activeForbidden.titleBn, activeForbidden.titleEn)
+                    val endsAt = AppStrings.digits(activeForbidden.endFormatted, useBnDigits)
+                    currentTimeDetail = AppStrings.tr(lang, "• শেষ $endsAt", "• ends $endsAt")
                 }
                 activeWaqt != null -> {
-                    val activeName = activeWaqt.prayer.title(lang)
-                    val endsAt = AppStrings.digits(activeWaqt.endFormatted, useBnDigits)
-                    AppStrings.tr(
-                        lang,
-                        "চলমান: $activeName • শেষ $endsAt",
-                        "Now: $activeName • Ends $endsAt"
-                    )
+                    currentLabel = if (activeWaqt.isInMakruhNow) {
+                        AppStrings.tr(lang, "মাকরূহ", "MAKRUH")
+                    } else {
+                        AppStrings.tr(lang, "চলমান", "NOW")
+                    }
+                    currentPrayerName = activeWaqt.prayer.title(lang)
+                    val endsAt = AppStrings.digits(activeWaqt.fullEndFormatted, useBnDigits)
+                    currentTimeDetail = AppStrings.tr(lang, "• শেষ $endsAt", "• ends $endsAt")
                 }
                 else -> {
-                    val activeCount = alerts.totalActiveCount
-                    if (activeCount > 0) {
-                        AppStrings.digits(
-                            AppStrings.tr(
-                                lang,
-                                "$activeCount টি এলার্ট সক্রিয়",
-                                "$activeCount alerts active"
-                            ),
-                            useBnDigits
-                        )
-                    } else {
-                        AppStrings.tr(
-                            lang,
-                            "প্রো মুসলিম খুলতে ট্যাপ করুন",
-                            "Tap to open Pro Muslim"
-                        )
-                    }
+                    currentLabel = AppStrings.tr(lang, "এখন", "NOW")
+                    currentPrayerName = AppStrings.tr(lang, "চাশত / বিরতি", "Duha / Wait")
+                    currentTimeDetail = ""
                 }
             }
+
+            val nextLabel = AppStrings.tr(lang, "পরবর্তী", "NEXT")
+            val nextPrayerName = nextWaqt.prayer.title(lang)
+            val nextPrayerTime = AppStrings.digits(nextWaqt.startFormatted, useBnDigits)
 
             val mutePillLabel = if (isSuspended) {
                 AppStrings.tr(lang, "স্থগিত", "Paused")
@@ -237,6 +289,12 @@ class PrayerWidgetProvider : AppWidgetProvider() {
                 todaySchedule.obligatoryWaqts.forEach { w ->
                     if (w.startMillis > nowMillis + 2_000L) add(w.startMillis)
                     if (w.endMillis > nowMillis + 2_000L) add(w.endMillis)
+                    val makruhStart = w.makruhStartMillis
+                    if (makruhStart != null && makruhStart > nowMillis + 2_000L) add(makruhStart)
+                }
+                todaySchedule.forbiddenSlots.forEach { slot ->
+                    if (slot.startMillis > nowMillis + 2_000L) add(slot.startMillis)
+                    if (slot.endMillis > nowMillis + 2_000L) add(slot.endMillis)
                 }
                 if (nextWaqt.startMillis > nowMillis + 2_000L) add(nextWaqt.startMillis)
                 if (isSuspended && alerts.suspendedUntilEpochMs > nowMillis + 2_000L) {
@@ -247,51 +305,94 @@ class PrayerWidgetProvider : AppWidgetProvider() {
 
             return WidgetDisplayModel(
                 eyebrow = eyebrow,
+                currentLabel = currentLabel,
+                currentPrayerName = currentPrayerName,
+                currentTimeDetail = currentTimeDetail,
+                nextLabel = nextLabel,
                 nextPrayerName = nextPrayerName,
                 nextPrayerTime = nextPrayerTime,
-                subtext = subtext,
                 isSuspended = isSuspended,
                 mutePillLabel = mutePillLabel,
                 nextBoundaryRefreshMillis = nextBoundary
             )
         }
 
-        private fun buildRemoteViews(
+        private fun applyThemeAwareColorRes(views: RemoteViews, viewId: Int, context: Context, colorResId: Int) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                views.setColorStateList(viewId, "setTextColor", colorResId)
+            } else {
+                views.setTextColor(viewId, ContextCompat.getColor(context, colorResId))
+            }
+        }
+
+        private fun buildViewsForLayout(
             context: Context,
+            layoutResId: Int,
+            hasEyebrow: Boolean,
             settings: UserSettingsSnapshot,
             model: WidgetDisplayModel
         ): RemoteViews {
-            val views = RemoteViews(context.packageName, R.layout.widget_next_prayer)
+            val views = RemoteViews(context.packageName, layoutResId)
+            val bgStyle = settings.widgetBackgroundStyle
+            val isTransparent = bgStyle == WidgetBackgroundStyle.TRANSPARENT
 
-            views.setTextViewText(R.id.widget_eyebrow_text, model.eyebrow)
-            views.setTextViewText(R.id.widget_prayer_name_text, model.nextPrayerName)
-            views.setTextViewText(R.id.widget_prayer_time_text, model.nextPrayerTime)
-            views.setTextViewText(R.id.widget_status_subtext, model.subtext)
-            views.setTextColor(
-                R.id.widget_status_subtext,
-                ContextCompat.getColor(
-                    context,
-                    if (model.isSuspended) R.color.widget_subtext_paused else R.color.widget_subtext
-                )
-            )
+            if (!isTransparent) {
+                val rootBgRes = if (bgStyle == WidgetBackgroundStyle.FROSTED) {
+                    R.drawable.bg_prayer_widget_frosted
+                } else {
+                    R.drawable.bg_prayer_widget
+                }
+                views.setInt(R.id.widget_root, "setBackgroundResource", rootBgRes)
+            }
 
-            views.setInt(
-                R.id.widget_mute_button,
-                "setBackgroundResource",
-                if (model.isSuspended) R.drawable.bg_widget_pill_paused else R.drawable.bg_widget_pill_active
-            )
+            if (hasEyebrow) {
+                views.setTextViewText(R.id.widget_eyebrow_text, model.eyebrow)
+                if (isTransparent) {
+                    views.setTextColor(
+                        R.id.widget_eyebrow_text,
+                        if (model.isSuspended) 0xFFFDBA74.toInt() else 0xFFEDC468.toInt()
+                    )
+                } else {
+                    applyThemeAwareColorRes(
+                        views,
+                        R.id.widget_eyebrow_text,
+                        context,
+                        if (model.isSuspended) R.color.widget_subtext_paused else R.color.widget_eyebrow_text
+                    )
+                }
+            }
+            views.setTextViewText(R.id.widget_current_label, model.currentLabel)
+            views.setTextViewText(R.id.widget_current_prayer_text, model.currentPrayerName)
+            views.setTextViewText(R.id.widget_current_time_text, model.currentTimeDetail)
+            views.setTextViewText(R.id.widget_next_label, model.nextLabel)
+            views.setTextViewText(R.id.widget_next_prayer_text, model.nextPrayerName)
+            views.setTextViewText(R.id.widget_next_time_text, model.nextPrayerTime)
+
+            val pillBgRes = when {
+                isTransparent && model.isSuspended -> R.drawable.bg_widget_pill_paused_transparent
+                isTransparent -> R.drawable.bg_widget_pill_active_transparent
+                model.isSuspended -> R.drawable.bg_widget_pill_paused
+                else -> R.drawable.bg_widget_pill_active
+            }
+            views.setInt(R.id.widget_mute_button, "setBackgroundResource", pillBgRes)
             views.setImageViewResource(
                 R.id.widget_mute_icon,
                 if (model.isSuspended) R.drawable.ic_widget_bell_paused else R.drawable.ic_widget_bell_active
             )
             views.setTextViewText(R.id.widget_mute_label, model.mutePillLabel)
-            views.setTextColor(
-                R.id.widget_mute_label,
-                ContextCompat.getColor(
+            if (isTransparent) {
+                views.setTextColor(
+                    R.id.widget_mute_label,
+                    if (model.isSuspended) 0xFFFFE2C8.toInt() else 0xFFFFFFFF.toInt()
+                )
+            } else {
+                applyThemeAwareColorRes(
+                    views,
+                    R.id.widget_mute_label,
                     context,
                     if (model.isSuspended) R.color.widget_pill_paused_fg else R.color.widget_pill_active_fg
                 )
-            )
+            }
             val contentDesc = if (model.isSuspended) {
                 AppStrings.tr(settings.appLanguage, "নোটিফিকেশন পুনরায় চালু করুন", "Resume prayer notifications")
             } else {

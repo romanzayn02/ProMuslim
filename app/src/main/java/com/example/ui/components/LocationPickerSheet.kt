@@ -31,7 +31,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -51,11 +50,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.permissions.AppPermissionsHelper
 import com.example.domain.localization.AppStrings
 import com.example.domain.model.CalculationMethod
 import com.example.domain.model.CityLocation
+import com.example.ui.theme.AdaptiveLoadingIndicator
+import com.example.ui.theme.AdaptiveSheetCloseButton
 import com.example.ui.theme.LocalAppLanguage
 import com.example.ui.theme.LocalUseBanglaDigits
 import com.example.ui.theme.adaptiveSheetContainerColor
@@ -100,26 +102,36 @@ fun LocationPickerBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        dragHandle = { com.example.ui.theme.AdaptiveSheetDragHandle() },
+        sheetGesturesEnabled = false,
+        dragHandle = null,
         containerColor = adaptiveSheetContainerColor(),
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 24.dp),
+                .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = AppStrings.tr(
-                    lang,
-                    "নির্ভুল অবস্থান ও সময়সূচি কনফিগারেশন",
-                    "Precise Location & Solar Coordinates"
-                ),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = AppStrings.tr(
+                        lang,
+                        "নির্ভুল অবস্থান ও সময়সূচি কনফিগারেশন",
+                        "Precise Location & Solar Coordinates"
+                    ),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                )
+                AdaptiveSheetCloseButton(onClick = onDismiss)
+            }
 
             // Super-Accurate Location Telemetry Card
             PreciseLocationTelemetryCard(
@@ -149,9 +161,9 @@ fun LocationPickerBottomSheet(
                 shape = RoundedCornerShape(14.dp)
             ) {
                 if (isDetectingGps) {
-                    CircularProgressIndicator(
+                    AdaptiveLoadingIndicator(
                         modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 } else {
                     Icon(
@@ -239,11 +251,13 @@ fun LocationPickerBottomSheet(
                     .testTag("city_search_input"),
                 placeholder = {
                     Text(
-                        AppStrings.tr(
+                        text = AppStrings.tr(
                             lang,
-                            "থানা, উপজেলা, জেলা বা শহর খুঁজুন (যেমন: Savar, Mirpur, সিলেট)...",
-                            "Search sub-district, upazila, 64 districts or city..."
-                        )
+                            "উপজেলা, জেলা বা শহর খুঁজুন...",
+                            "Search upazila, district or city..."
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
@@ -266,7 +280,7 @@ fun LocationPickerBottomSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    AdaptiveLoadingIndicator(modifier = Modifier.size(16.dp))
                     Text(
                         text = AppStrings.tr(lang, "অনুসন্ধান করা হচ্ছে...", "Searching sub-districts & cities..."),
                         style = MaterialTheme.typography.labelMedium
@@ -369,7 +383,7 @@ private fun PreciseLocationTelemetryCard(
     val lang = LocalAppLanguage.current
     val useBnDigits = LocalUseBanglaDigits.current
     val tz = location.resolveTimeZone()
-    val utcHours = tz.rawOffset / 3_600_000.0
+    val utcHours = tz.getOffset(System.currentTimeMillis()) / 3_600_000.0
     val utcSign = if (utcHours >= 0) "+" else ""
     val utcText = String.format(Locale.US, "UTC%s%.1f", utcSign, utcHours).removeSuffix(".0")
 
