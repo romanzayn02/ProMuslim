@@ -238,6 +238,8 @@ fun PrayerDashboardScreen(
             onSuspendNotificationsWithPreset = alertCallbacks.onSuspendNotificationsWithPreset,
             onResumeNotifications = alertCallbacks.onResumeNotifications,
             onSetAllFiveFardAlerts = alertCallbacks.onSetAllFiveFardAlerts,
+            onSetAllFourMakruhAlerts = alertCallbacks.onSetAllFourMakruhAlerts,
+            onSetAutoEnableSahriInRamadan = alertCallbacks.onSetAutoEnableSahriInRamadan,
             onSetTargetEnabled = alertCallbacks.onSetTargetEnabled,
             onSetTargetOffset = alertCallbacks.onSetTargetOffset,
             onSelectSoundOption = alertCallbacks.onSelectSoundOption,

@@ -32,6 +32,7 @@ import com.example.data.permissions.AppPermissionsHelper
 import com.example.domain.model.ThemePreference
 import com.example.ui.navigation.ProMuslimAppShell
 import com.example.ui.screens.AppPermissionsGateScreen
+import com.example.ui.screens.FirstTimeSetupWizardScreen
 import com.example.ui.theme.AtmosphereBackdrop
 import com.example.ui.theme.PrayerAtmosphere
 import com.example.ui.theme.ProMuslimTheme
@@ -67,6 +68,7 @@ class MainActivity : ComponentActivity() {
 
             val appSettings by prayerViewModel.settingsState.collectAsStateWithLifecycle()
             val persistedPermissionsConfirmed by prayerViewModel.permissionsConfirmedState.collectAsStateWithLifecycle()
+            val persistedOnboardingCompleted by prayerViewModel.onboardingCompletedState.collectAsStateWithLifecycle()
             val systemDark = isSystemInDarkTheme()
             val effectiveDarkTheme = when (appSettings.themePreference) {
                 ThemePreference.SYSTEM -> systemDark
@@ -132,9 +134,9 @@ class MainActivity : ComponentActivity() {
             val currentUser by remember { Firebase.auth.authStateFlow() }
                 .collectAsStateWithLifecycle(initialValue = Firebase.auth.currentUser)
 
-            // Non-blocking silent restore ONLY after permissions gate is unlocked (never overlaps permission dialogs)
-            LaunchedEffect(isUnlocked) {
-                if (isUnlocked && Firebase.auth.currentUser == null) {
+            // Non-blocking silent restore ONLY after permissions gate & setup wizard are completed
+            LaunchedEffect(isUnlocked, persistedOnboardingCompleted) {
+                if (isUnlocked && persistedOnboardingCompleted == true && Firebase.auth.currentUser == null) {
                     attemptAutoSignIn(
                         context = this@MainActivity,
                         credentialManager = credentialManager,
@@ -173,8 +175,8 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    persistedPermissionsConfirmed == null -> {
-                        // Brief cold-start frame while DataStore reads persisted confirmation flag
+                    persistedPermissionsConfirmed == null || persistedOnboardingCompleted == null -> {
+                        // Brief cold-start frame while DataStore reads persisted gate flags
                         AtmosphereBackdrop(atmosphere = PrayerAtmosphere.ISHA_NIGHT) {
                             Box(modifier = Modifier.fillMaxSize())
                         }
@@ -188,34 +190,65 @@ class MainActivity : ComponentActivity() {
                                 isSigningIn = isGoogleSigningIn,
                                 authError = googleAuthError
                             )
-                            ProMuslimAppShell(
-                                prayerViewModel = prayerViewModel,
-                                quranViewModel = quranViewModel,
-                                qiblaViewModel = qiblaViewModel,
-                                adhkarViewModel = adhkarViewModel,
-                                isDarkTheme = effectiveDarkTheme,
-                                cloudAccountState = guestAccountState,
-                                onSignInWithGoogle = {
-                                    googleAuthError = null
-                                    isGoogleSigningIn = true
-                                    onGoogleSignInClicked(
-                                        context = this@MainActivity,
-                                        credentialManager = credentialManager,
-                                        onAuthSuccess = {
-                                            isGoogleSigningIn = false
-                                            googleAuthError = null
-                                        },
-                                        onAuthError = { msg ->
-                                            isGoogleSigningIn = false
-                                            googleAuthError = msg
-                                        },
-                                        scope = authScope,
-                                        onAuthCancelled = {
-                                            isGoogleSigningIn = false
-                                        }
-                                    )
-                                }
-                            )
+                            val launchGoogleSignIn: () -> Unit = {
+                                googleAuthError = null
+                                isGoogleSigningIn = true
+                                onGoogleSignInClicked(
+                                    context = this@MainActivity,
+                                    credentialManager = credentialManager,
+                                    onAuthSuccess = {
+                                        isGoogleSigningIn = false
+                                        googleAuthError = null
+                                    },
+                                    onAuthError = { msg ->
+                                        isGoogleSigningIn = false
+                                        googleAuthError = msg
+                                    },
+                                    scope = authScope,
+                                    onAuthCancelled = {
+                                        isGoogleSigningIn = false
+                                    }
+                                )
+                            }
+                            if (persistedOnboardingCompleted == false) {
+                                val wizardUiState by prayerViewModel.uiState.collectAsStateWithLifecycle()
+                                FirstTimeSetupWizardScreen(
+                                    state = wizardUiState,
+                                    cloudAccountState = guestAccountState,
+                                    onSignInWithGoogle = launchGoogleSignIn,
+                                    onSyncNow = {},
+                                    onSignOut = {},
+                                    onSetLanguage = prayerViewModel::setLanguage,
+                                    onSetUseBanglaDigits = prayerViewModel::setUseBanglaDigits,
+                                    onToggleLanguage = prayerViewModel::toggleLanguage,
+                                    onSelectCity = prayerViewModel::selectLocation,
+                                    onDetectGpsLocation = prayerViewModel::detectGpsLocation,
+                                    onLocationPermissionDenied = prayerViewModel::onLocationPermissionDenied,
+                                    onCitySearchQueryChange = prayerViewModel::onCitySearchQueryChange,
+                                    onDismissLocationPrompt = prayerViewModel::dismissEnableLocationPrompt,
+                                    onSelectCalculationMethod = prayerViewModel::selectCalculationMethod,
+                                    onSelectAsrMadhab = prayerViewModel::selectAsrMadhab,
+                                    onSetUse24HourFormat = prayerViewModel::setUse24HourFormat,
+                                    onSetOnlyProperSalahTimes = prayerViewModel::setOnlyProperSalahTimes,
+                                    alertCallbacks = prayerViewModel.alertCallbacks,
+                                    onSetThemePreference = prayerViewModel::setThemePreference,
+                                    onSetDesignStyle = prayerViewModel::setDesignStyle,
+                                    onSetColorPalette = prayerViewModel::setColorPalette,
+                                    onSetWidgetBackgroundStyle = prayerViewModel::setWidgetBackgroundStyle,
+                                    onCompleteSetup = prayerViewModel::completeFirstTimeSetup
+                                )
+                            } else {
+                                ProMuslimAppShell(
+                                    prayerViewModel = prayerViewModel,
+                                    quranViewModel = quranViewModel,
+                                    qiblaViewModel = qiblaViewModel,
+                                    adhkarViewModel = adhkarViewModel,
+                                    isDarkTheme = effectiveDarkTheme,
+                                    cloudAccountState = guestAccountState,
+                                    onSignInWithGoogle = launchGoogleSignIn,
+                                    onOpenSetupWizard = prayerViewModel::reopenFirstTimeSetup
+                                )
+                            }
                         } else {
                             key(signedInUser.uid) {
                                 val cloudSyncViewModel: CloudSyncViewModel = viewModel(
@@ -229,23 +262,54 @@ class MainActivity : ComponentActivity() {
                                     )
                                 )
                                 val cloudAccountState by cloudSyncViewModel.uiState.collectAsStateWithLifecycle()
+                                val performSignOut: () -> Unit = {
+                                    signOutGoogle(
+                                        credentialManager = credentialManager,
+                                        scope = authScope,
+                                        onBeforeSignOut = { cloudSyncViewModel.prepareForSignOut() }
+                                    )
+                                }
 
-                                ProMuslimAppShell(
-                                    prayerViewModel = prayerViewModel,
-                                    quranViewModel = quranViewModel,
-                                    qiblaViewModel = qiblaViewModel,
-                                    adhkarViewModel = adhkarViewModel,
-                                    isDarkTheme = effectiveDarkTheme,
-                                    cloudAccountState = cloudAccountState,
-                                    onSyncNow = cloudSyncViewModel::syncNow,
-                                    onSignOut = {
-                                        signOutGoogle(
-                                            credentialManager = credentialManager,
-                                            scope = authScope,
-                                            onBeforeSignOut = { cloudSyncViewModel.prepareForSignOut() }
-                                        )
-                                    }
-                                )
+                                if (persistedOnboardingCompleted == false) {
+                                    val wizardUiState by prayerViewModel.uiState.collectAsStateWithLifecycle()
+                                    FirstTimeSetupWizardScreen(
+                                        state = wizardUiState,
+                                        cloudAccountState = cloudAccountState,
+                                        onSignInWithGoogle = {},
+                                        onSyncNow = cloudSyncViewModel::syncNow,
+                                        onSignOut = performSignOut,
+                                        onSetLanguage = prayerViewModel::setLanguage,
+                                        onSetUseBanglaDigits = prayerViewModel::setUseBanglaDigits,
+                                        onToggleLanguage = prayerViewModel::toggleLanguage,
+                                        onSelectCity = prayerViewModel::selectLocation,
+                                        onDetectGpsLocation = prayerViewModel::detectGpsLocation,
+                                        onLocationPermissionDenied = prayerViewModel::onLocationPermissionDenied,
+                                        onCitySearchQueryChange = prayerViewModel::onCitySearchQueryChange,
+                                        onDismissLocationPrompt = prayerViewModel::dismissEnableLocationPrompt,
+                                        onSelectCalculationMethod = prayerViewModel::selectCalculationMethod,
+                                        onSelectAsrMadhab = prayerViewModel::selectAsrMadhab,
+                                        onSetUse24HourFormat = prayerViewModel::setUse24HourFormat,
+                                        onSetOnlyProperSalahTimes = prayerViewModel::setOnlyProperSalahTimes,
+                                        alertCallbacks = prayerViewModel.alertCallbacks,
+                                        onSetThemePreference = prayerViewModel::setThemePreference,
+                                        onSetDesignStyle = prayerViewModel::setDesignStyle,
+                                        onSetColorPalette = prayerViewModel::setColorPalette,
+                                        onSetWidgetBackgroundStyle = prayerViewModel::setWidgetBackgroundStyle,
+                                        onCompleteSetup = prayerViewModel::completeFirstTimeSetup
+                                    )
+                                } else {
+                                    ProMuslimAppShell(
+                                        prayerViewModel = prayerViewModel,
+                                        quranViewModel = quranViewModel,
+                                        qiblaViewModel = qiblaViewModel,
+                                        adhkarViewModel = adhkarViewModel,
+                                        isDarkTheme = effectiveDarkTheme,
+                                        cloudAccountState = cloudAccountState,
+                                        onSyncNow = cloudSyncViewModel::syncNow,
+                                        onSignOut = performSignOut,
+                                        onOpenSetupWizard = prayerViewModel::reopenFirstTimeSetup
+                                    )
+                                }
                             }
                         }
                     }

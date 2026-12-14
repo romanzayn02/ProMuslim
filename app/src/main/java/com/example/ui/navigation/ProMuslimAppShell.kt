@@ -171,7 +171,8 @@ fun ProMuslimAppShell(
     cloudAccountState: CloudAccountUiState? = null,
     onSignInWithGoogle: () -> Unit = {},
     onSyncNow: () -> Unit = {},
-    onSignOut: () -> Unit = {}
+    onSignOut: () -> Unit = {},
+    onOpenSetupWizard: () -> Unit = {}
 ) {
     val lang = LocalAppLanguage.current
     val designStyle = LocalDesignStyle.current
@@ -368,7 +369,8 @@ fun ProMuslimAppShell(
                                         cloudAccountState = cloudAccountState,
                                         onSignInWithGoogle = onSignInWithGoogle,
                                         onSyncNow = onSyncNow,
-                                        onSignOut = onSignOut
+                                        onSignOut = onSignOut,
+                                        onOpenSetupWizard = onOpenSetupWizard
                                     )
                                 }
                             }
@@ -439,7 +441,8 @@ fun ProMuslimAppShell(
                                     cloudAccountState = cloudAccountState,
                                     onSignInWithGoogle = onSignInWithGoogle,
                                     onSyncNow = onSyncNow,
-                                    onSignOut = onSignOut
+                                    onSignOut = onSignOut,
+                                    onOpenSetupWizard = onOpenSetupWizard
                                 )
                             }
                         }
@@ -890,7 +893,8 @@ private fun TabPageSlot(
     cloudAccountState: CloudAccountUiState? = null,
     onSignInWithGoogle: () -> Unit = {},
     onSyncNow: () -> Unit = {},
-    onSignOut: () -> Unit = {}
+    onSignOut: () -> Unit = {},
+    onOpenSetupWizard: () -> Unit = {}
 ) {
     when (destination) {
         TopLevelDestination.PRAYER -> {
@@ -1009,7 +1013,8 @@ private fun TabPageSlot(
                 cloudAccountState = cloudAccountState,
                 onSignInWithGoogle = onSignInWithGoogle,
                 onSyncNow = onSyncNow,
-                onSignOut = onSignOut
+                onSignOut = onSignOut,
+                onOpenSetupWizard = onOpenSetupWizard
             )
         }
     }

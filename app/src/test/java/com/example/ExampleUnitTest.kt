@@ -882,4 +882,164 @@ class ExampleUnitTest {
         assertEquals(0, unlocked.remainingCount)
         assertTrue(unlocked.allRequiredGranted)
     }
+
+    @Test
+    fun `default onboarding presets enable 5 fard and all 4 makruh alerts with deterministic schedules and voice`() {
+        val allCodes = PrayerAlertTarget.entries.map { it.requestCode }
+        assertEquals(PrayerAlertTarget.entries.size, allCodes.distinct().size)
+        assertEquals(4, PrayerAlertTarget.fourMakruh.size)
+        assertTrue(PrayerAlertTarget.fourMakruh.all { it.isMakruhTarget })
+
+        val defaults = PrayerAlertsSettings.defaultOnboardingPresets()
+        assertEquals(5, defaults.activeFardCount)
+        assertEquals(4, defaults.activeMakruhCount)
+        assertEquals(9, defaults.totalActiveCount)
+        assertFalse(defaults.fajrEndEnabled)
+        assertFalse(defaults.sahriEnabled)
+        assertFalse(defaults.sunriseEnabled)
+
+        val tz = TimeZone.getTimeZone("Asia/Dhaka")
+        val loc = CityLocation(
+            cityName = "Dhaka",
+            countryName = "Bangladesh",
+            latitude = 23.7289,
+            longitude = 90.4125,
+            timeZoneId = "Asia/Dhaka"
+        )
+        val beforeSunrise = Calendar.getInstance(tz).apply {
+            set(2026, Calendar.NOVEMBER, 18, 5, 30, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val settings = UserSettingsSnapshot(
+            location = loc,
+            calculationMethod = CalculationMethod.KARACHI,
+            asrMadhab = AsrMadhab.HANAFI,
+            forbiddenBufferMinutes = 15,
+            use24HourFormat = true,
+            prayerAlerts = defaults
+        )
+
+        val scheduled = PrayerAlertScheduler.computeNextAlertInstances(
+            settings = settings,
+            nowMillis = beforeSunrise.timeInMillis
+        )
+        assertEquals(9, scheduled.size)
+
+        val todaySchedule = PrayerAlertScheduler.buildDayScheduleForOffset(
+            settings = settings,
+            referenceNowMillis = beforeSunrise.timeInMillis,
+            dayDelta = 0
+        )
+        val expectedSunriseStart = todaySchedule.forbiddenSlots.first { it.id == "SUNRISE" }.startMillis
+        val expectedZawalStart = todaySchedule.forbiddenSlots.first { it.id == "ZAWAL" }.startMillis
+
+        assertEquals(
+            expectedSunriseStart,
+            scheduled.first { it.target == PrayerAlertTarget.SUNRISE_MAKRUH }.triggerAtMillis
+        )
+        assertEquals(
+            expectedZawalStart,
+            scheduled.first { it.target == PrayerAlertTarget.ZAWAL_MAKRUH }.triggerAtMillis
+        )
+
+        assertTrue(
+            PrayerVoiceAnnouncer.buildSpokenScript(
+                option = PrayerAlertSoundOption.BANGLA_VOICE,
+                target = PrayerAlertTarget.SUNRISE_MAKRUH,
+                offsetMins = 0
+            ).contains("সূর্যোদয়ের")
+        )
+        assertTrue(
+            PrayerVoiceAnnouncer.buildSpokenScript(
+                option = PrayerAlertSoundOption.ENGLISH_VOICE,
+                target = PrayerAlertTarget.ZAWAL_MAKRUH,
+                offsetMins = 0
+            ).contains("Zawal")
+        )
+    }
+
+    @Test
+    fun `sahri alert auto-enables in ramadan and stays off outside ramadan when manual sahri is off`() {
+        val tz = TimeZone.getTimeZone("Asia/Dhaka")
+        val loc = CityLocation(
+            cityName = "Dhaka",
+            countryName = "Bangladesh",
+            latitude = 23.7289,
+            longitude = 90.4125,
+            timeZoneId = "Asia/Dhaka"
+        )
+        val autoSahriOnly = PrayerAlertsSettings(
+            sahriEnabled = false,
+            autoEnableSahriInRamadan = true,
+            sahriOffsetMins = -15
+        )
+        val settings = UserSettingsSnapshot(
+            location = loc,
+            calculationMethod = CalculationMethod.KARACHI,
+            asrMadhab = AsrMadhab.HANAFI,
+            prayerAlerts = autoSahriOnly
+        )
+
+        // 1. Outside Ramadan (Nov 18, 2026) -> nothing scheduled
+        val outsideCal = Calendar.getInstance(tz).apply {
+            set(2026, Calendar.NOVEMBER, 18, 20, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        assertFalse(SolarPrayerCalculator.calculateHijriComponents(outsideCal).isRamadan)
+        assertTrue(
+            PrayerAlertScheduler.computeNextAlertInstances(
+                settings = settings,
+                nowMillis = outsideCal.timeInMillis
+            ).isEmpty()
+        )
+
+        // 2. Find 1st day of upcoming Ramadan
+        val cursor = Calendar.getInstance(tz).apply {
+            set(2026, Calendar.NOVEMBER, 18, 20, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        var steps = 0
+        while (steps < 370 && !SolarPrayerCalculator.calculateHijriComponents(cursor).isRamadan) {
+            cursor.add(Calendar.DAY_OF_MONTH, 1)
+            steps++
+        }
+        assertTrue(SolarPrayerCalculator.calculateHijriComponents(cursor).isRamadan)
+
+        // Evening BEFORE 1st Ramadan (8:00 PM on last Sha'ban) -> auto-arms 1st Ramadan Sahri
+        val eveOfRamadan = (cursor.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -1) }
+        val eveScheduled = PrayerAlertScheduler.computeNextAlertInstances(
+            settings = settings,
+            nowMillis = eveOfRamadan.timeInMillis
+        )
+        assertEquals(1, eveScheduled.size)
+        assertEquals(PrayerAlertTarget.SAHRI, eveScheduled.first().target)
+
+        // 3. Mid-Ramadan afternoon -> schedules next Ramadan morning Sahri
+        val midRamadan = (cursor.clone() as Calendar).apply {
+            add(Calendar.DAY_OF_MONTH, 10)
+            set(Calendar.HOUR_OF_DAY, 14)
+        }
+        val midScheduled = PrayerAlertScheduler.computeNextAlertInstances(
+            settings = settings,
+            nowMillis = midRamadan.timeInMillis
+        )
+        assertEquals(1, midScheduled.size)
+        assertEquals(PrayerAlertTarget.SAHRI, midScheduled.first().target)
+
+        // 4. Advance to final day of Ramadan -> evening after final Sahri (tomorrow is Shawwal) stays off
+        while (SolarPrayerCalculator.calculateHijriComponents(cursor).isRamadan) {
+            cursor.add(Calendar.DAY_OF_MONTH, 1)
+        }
+        val lastRamadanEvening = (cursor.clone() as Calendar).apply {
+            add(Calendar.DAY_OF_MONTH, -1)
+            set(Calendar.HOUR_OF_DAY, 20)
+        }
+        assertTrue(SolarPrayerCalculator.calculateHijriComponents(lastRamadanEvening).isRamadan)
+        assertTrue(
+            PrayerAlertScheduler.computeNextAlertInstances(
+                settings = settings,
+                nowMillis = lastRamadanEvening.timeInMillis
+            ).isEmpty()
+        )
+    }
 }

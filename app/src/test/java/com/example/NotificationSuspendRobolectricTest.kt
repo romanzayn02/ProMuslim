@@ -224,5 +224,29 @@ class NotificationSuspendRobolectricTest {
         assertNotNull(restoredExpired)
         assertFalse(restoredExpired!!.prayerAlerts.notificationsSuspended)
         assertEquals(0L, restoredExpired.prayerAlerts.suspendedUntilEpochMs)
+
+        // All 4 Makruh alerts + offsets + autoEnableSahriInRamadan round-trip cleanly
+        val makruhSnapshot = UserSettingsSnapshot(
+            prayerAlerts = PrayerAlertsSettings(
+                sunriseMakruhEnabled = true,
+                sunriseMakruhOffsetMins = -5,
+                zawalMakruhEnabled = true,
+                zawalMakruhOffsetMins = -10,
+                asrMakruhEnabled = true,
+                ishaMakruhEnabled = true,
+                autoEnableSahriInRamadan = true
+            )
+        )
+        val restoredMakruh = SettingsCloudSerializer.deserialize(
+            SettingsCloudSerializer.serialize(makruhSnapshot),
+            UserSettingsSnapshot()
+        )
+        assertNotNull(restoredMakruh)
+        assertTrue(restoredMakruh!!.prayerAlerts.sunriseMakruhEnabled)
+        assertEquals(-5, restoredMakruh.prayerAlerts.sunriseMakruhOffsetMins)
+        assertTrue(restoredMakruh.prayerAlerts.zawalMakruhEnabled)
+        assertEquals(-10, restoredMakruh.prayerAlerts.zawalMakruhOffsetMins)
+        assertTrue(restoredMakruh.prayerAlerts.autoEnableSahriInRamadan)
+        assertEquals(4, restoredMakruh.prayerAlerts.activeMakruhCount)
     }
 }

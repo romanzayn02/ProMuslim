@@ -68,6 +68,7 @@ class PrayerAlertScheduler(private val context: Context) {
             for (target in PrayerAlertTarget.entries) {
                 cancelTargetAlarm(alarmManager, target)
             }
+            cancelDailyRolloverSyncAlarm(alarmManager)
             if (alerts.suspendedUntilEpochMs > nowMillis + 1_000L) {
                 scheduleAutoResumeAlarm(alarmManager, alerts.suspendedUntilEpochMs)
             } else {
@@ -93,6 +94,11 @@ class PrayerAlertScheduler(private val context: Context) {
             } else {
                 scheduleSingleExactAlert(alarmManager, instance, settings)
             }
+        }
+        if (alerts.totalActiveCount > 0 || alerts.autoEnableSahriInRamadan) {
+            scheduleDailyRolloverSyncAlarm(alarmManager, settings, nowMillis)
+        } else {
+            cancelDailyRolloverSyncAlarm(alarmManager)
         }
         PrayerWidgetProvider.requestWidgetUpdate(context)
         computedUpcoming
@@ -298,11 +304,62 @@ class PrayerAlertScheduler(private val context: Context) {
         }
     }
 
+    private fun scheduleDailyRolloverSyncAlarm(
+        alarmManager: AlarmManager,
+        settings: UserSettingsSnapshot,
+        nowMillis: Long
+    ) {
+        val tz = settings.location.resolveTimeZone()
+        val cal = Calendar.getInstance(tz).apply {
+            timeInMillis = nowMillis
+            add(Calendar.DAY_OF_YEAR, 1)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 2)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val intent = Intent(context, PrayerAlertReceiver::class.java).apply {
+            action = PrayerAlertReceiver.ACTION_DAILY_ROLLOVER_SYNC
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            DAILY_ROLLOVER_SYNC_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        runCatching {
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                cal.timeInMillis,
+                pendingIntent
+            )
+        }
+    }
+
+    private fun cancelDailyRolloverSyncAlarm(alarmManager: AlarmManager) {
+        val intent = Intent(context, PrayerAlertReceiver::class.java).apply {
+            action = PrayerAlertReceiver.ACTION_DAILY_ROLLOVER_SYNC
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            DAILY_ROLLOVER_SYNC_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pendingIntent != null) {
+            runCatching {
+                alarmManager.cancel(pendingIntent)
+                pendingIntent.cancel()
+            }
+        }
+    }
+
     companion object {
         private const val MINUTE_MS = 60_000L
         private const val HOUR_MS = 3_600_000L
         private const val TEST_LOCKSCREEN_ALARM_REQUEST_CODE = 9950
         private const val AUTO_RESUME_ALARM_REQUEST_CODE = 4299
+        private const val DAILY_ROLLOVER_SYNC_REQUEST_CODE = 4298
 
         /**
          * Computes the target epoch timestamp for a timed suspend preset (`0L` for indefinite).
@@ -383,7 +440,7 @@ class PrayerAlertScheduler(private val context: Context) {
         ): List<ScheduledWaqtAlertInstance> {
             val alerts = settings.prayerAlerts
             if (alerts.isEffectivelySuspended(nowMillis)) return emptyList()
-            if (alerts.totalActiveCount == 0) return emptyList()
+            if (alerts.totalActiveCount == 0 && !alerts.autoEnableSahriInRamadan) return emptyList()
 
             val yesterdaySchedule = if (alerts.ishaMakruhEnabled) {
                 buildDayScheduleForOffset(settings, nowMillis, dayDelta = -1)
@@ -395,13 +452,51 @@ class PrayerAlertScheduler(private val context: Context) {
 
             val scheduled = mutableListOf<ScheduledWaqtAlertInstance>()
             for (target in PrayerAlertTarget.entries) {
-                if (!alerts.isEnabled(target)) continue
+                val manualEnabled = alerts.isEnabled(target)
                 val offsetMins = alerts.offsetMinutes(target)
                 val targetMinTriggerMillis = if (target == firedTarget && firedTargetAdvanceAfterMillis != null) {
                     maxOf(nowMillis + 2_000L, firedTargetAdvanceAfterMillis)
                 } else {
                     nowMillis + 2_000L
                 }
+
+                if (target == PrayerAlertTarget.SAHRI && !manualEnabled) {
+                    if (!alerts.autoEnableSahriInRamadan) continue
+                    val (todayTrigger, todayWindow) = computeTriggerEpochAndWindow(
+                        schedule = todaySchedule,
+                        target = target,
+                        offsetMins = offsetMins,
+                        settings = settings
+                    )
+                    if (todaySchedule.hijriComponents.isRamadan && todayTrigger > targetMinTriggerMillis) {
+                        scheduled.add(
+                            ScheduledWaqtAlertInstance(
+                                target = target,
+                                triggerAtMillis = todayTrigger,
+                                waqtWindowFormatted = todayWindow,
+                                offsetMinutes = offsetMins
+                            )
+                        )
+                    } else if (tomorrowSchedule.hijriComponents.isRamadan) {
+                        val (tomorrowTrigger, tomorrowWindow) = computeTriggerEpochAndWindow(
+                            schedule = tomorrowSchedule,
+                            target = target,
+                            offsetMins = offsetMins,
+                            settings = settings
+                        )
+                        scheduled.add(
+                            ScheduledWaqtAlertInstance(
+                                target = target,
+                                triggerAtMillis = tomorrowTrigger,
+                                waqtWindowFormatted = tomorrowWindow,
+                                offsetMinutes = offsetMins
+                            )
+                        )
+                    }
+                    continue
+                }
+
+                if (!manualEnabled) continue
 
                 // Handle summer nights where yesterday's Islamic Midnight (Isha Makruh) falls after 00:00 AM today
                 if (target == PrayerAlertTarget.ISHA_MAKRUH && yesterdaySchedule != null) {
@@ -502,6 +597,20 @@ class PrayerAlertScheduler(private val context: Context) {
                     val fajrCard = cardOf(PrayerName.FAJR)
                     val sahriEndMillis = fajrCard.startMillis - settings.sahriWarningMinutes * MINUTE_MS
                     (sahriEndMillis + offsetMins * MINUTE_MS) to schedule.sahriEndFormatted
+                }
+                PrayerAlertTarget.SUNRISE_MAKRUH -> {
+                    val sunriseSlot = schedule.forbiddenSlots.firstOrNull { it.id == "SUNRISE" }
+                    val makruhStart = sunriseSlot?.startMillis ?: cardOf(PrayerName.FAJR).endMillis
+                    val window = sunriseSlot?.let { "${it.startFormatted} – ${it.endFormatted}" }
+                        ?: schedule.sunriseFormatted
+                    (makruhStart + offsetMins * MINUTE_MS) to window
+                }
+                PrayerAlertTarget.ZAWAL_MAKRUH -> {
+                    val zawalSlot = schedule.forbiddenSlots.firstOrNull { it.id == "ZAWAL" }
+                    val makruhStart = zawalSlot?.startMillis ?: (cardOf(PrayerName.DHUHR).startMillis - 5L * MINUTE_MS)
+                    val window = zawalSlot?.let { "${it.startFormatted} – ${it.endFormatted}" }
+                        ?: cardOf(PrayerName.DHUHR).startFormatted
+                    (makruhStart + offsetMins * MINUTE_MS) to window
                 }
                 PrayerAlertTarget.SUNRISE -> {
                     val fajrCard = cardOf(PrayerName.FAJR)

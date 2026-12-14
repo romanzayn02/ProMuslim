@@ -406,6 +406,8 @@ class PrayerVoiceAnnouncer(context: Context) {
             }
             val prayerBn = when (target) {
                 PrayerAlertTarget.FAJR, PrayerAlertTarget.FAJR_END -> "ফজরের"
+                PrayerAlertTarget.SUNRISE_MAKRUH -> "সূর্যোদয়ের মাকরূহ"
+                PrayerAlertTarget.ZAWAL_MAKRUH -> "যাওয়াল মাকরূহ"
                 PrayerAlertTarget.DHUHR -> "যোহরের"
                 PrayerAlertTarget.ASR, PrayerAlertTarget.ASR_MAKRUH -> "আসরের"
                 PrayerAlertTarget.MAGHRIB -> "মাগরিবের"
@@ -421,6 +423,14 @@ class PrayerVoiceAnnouncer(context: Context) {
                     val mins = abs(offsetMins).coerceAtLeast(1)
                     "দৃষ্টি আকর্ষণ করছি। ফজরের ওয়াক্ত শেষ হতে আর $mins মিনিট বাকি। অনুগ্রহ করে দ্রুত ফজরের নামাজ আদায় করুন।"
                 }
+                target == PrayerAlertTarget.SUNRISE_MAKRUH && offsetMins < 0 ->
+                    "সতর্কতা। সূর্যোদয়ের নিষিদ্ধ মাকরূহ সময় শুরু হতে আর ${abs(offsetMins)} মিনিট বাকি। ফজরের নামাজ বাকি থাকলে দ্রুত আদায় করুন।"
+                target == PrayerAlertTarget.SUNRISE_MAKRUH ->
+                    "সতর্কতা। সূর্যোদয়ের নিষিদ্ধ মাকরূহ সময় শুরু হয়েছে। সূর্য পূর্ণভাবে ওঠা পর্যন্ত সকল নামাজ পড়া নিষিদ্ধ।"
+                target == PrayerAlertTarget.ZAWAL_MAKRUH && offsetMins < 0 ->
+                    "সতর্কতা। দ্বিপ্রহর যাওয়ালের নিষিদ্ধ মাকরূহ সময় শুরু হতে আর ${abs(offsetMins)} মিনিট বাকি।"
+                target == PrayerAlertTarget.ZAWAL_MAKRUH ->
+                    "সতর্কতা। দ্বিপ্রহর যাওয়ালের নিষিদ্ধ মাকরূহ সময় শুরু হয়েছে। যোহরের ওয়াক্ত শুরু হওয়া পর্যন্ত নামাজ পড়া থেকে বিরত থাকুন।"
                 target == PrayerAlertTarget.ASR_MAKRUH && offsetMins < 0 ->
                     "সতর্কতা। আসরের মাকরূহ সময় শুরু হতে আর ${abs(offsetMins)} মিনিট বাকি। অনুগ্রহ করে এখনই আসরের নামাজ আদায় করুন।"
                 target == PrayerAlertTarget.ASR_MAKRUH ->
@@ -454,6 +464,8 @@ class PrayerVoiceAnnouncer(context: Context) {
             }
             val prayerEn = when (target) {
                 PrayerAlertTarget.FAJR, PrayerAlertTarget.FAJR_END -> "Fajr"
+                PrayerAlertTarget.SUNRISE_MAKRUH -> "Sunrise Makruh"
+                PrayerAlertTarget.ZAWAL_MAKRUH -> "Zawal Makruh"
                 PrayerAlertTarget.DHUHR -> "Dhuhr"
                 PrayerAlertTarget.ASR, PrayerAlertTarget.ASR_MAKRUH -> "Asr"
                 PrayerAlertTarget.MAGHRIB -> "Maghrib"
@@ -469,6 +481,14 @@ class PrayerVoiceAnnouncer(context: Context) {
                     val mins = abs(offsetMins).coerceAtLeast(1)
                     "Attention please. $mins minutes remaining before Fajr prayer time ends. Please offer your Fajr prayer now."
                 }
+                target == PrayerAlertTarget.SUNRISE_MAKRUH && offsetMins < 0 ->
+                    "Reminder. Sunrise forbidden Makruh time begins in ${abs(offsetMins)} minutes. Please offer Fajr now if you have not yet prayed."
+                target == PrayerAlertTarget.SUNRISE_MAKRUH ->
+                    "Attention please. Sunrise forbidden Makruh time has begun. Prayer is prohibited until the sun rises clear of the horizon."
+                target == PrayerAlertTarget.ZAWAL_MAKRUH && offsetMins < 0 ->
+                    "Reminder. Midday Zawal forbidden Makruh time begins in ${abs(offsetMins)} minutes."
+                target == PrayerAlertTarget.ZAWAL_MAKRUH ->
+                    "Attention please. Midday Zawal forbidden Makruh time has begun. Please pause prayer until Dhuhr begins."
                 target == PrayerAlertTarget.ASR_MAKRUH && offsetMins < 0 ->
                     "Reminder. Asr Makruh time begins in ${abs(offsetMins)} minutes. Please offer your Asr prayer now."
                 target == PrayerAlertTarget.ASR_MAKRUH ->

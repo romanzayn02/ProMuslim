@@ -86,6 +86,7 @@ data class UserSettingsSnapshot(
     val minAmalsForStreak: Int = 1,
     val amalsCatalog: List<AmalDefinition> = AmalDefinition.defaultList,
     val permissionsConfirmed: Boolean = false,
+    val onboardingCompleted: Boolean = false,
     val settingsUpdatedAtMs: Long = 0L
 )
 
@@ -160,6 +161,8 @@ class UserPreferencesRepository(private val context: Context) {
 
         val ALERT_FAJR_ENABLED = booleanPreferencesKey("alert_fajr_enabled")
         val ALERT_FAJR_END_ENABLED = booleanPreferencesKey("alert_fajr_end_enabled")
+        val ALERT_SUNRISE_MAKRUH_ENABLED = booleanPreferencesKey("alert_sunrise_makruh_enabled")
+        val ALERT_ZAWAL_MAKRUH_ENABLED = booleanPreferencesKey("alert_zawal_makruh_enabled")
         val ALERT_DHUHR_ENABLED = booleanPreferencesKey("alert_dhuhr_enabled")
         val ALERT_ASR_ENABLED = booleanPreferencesKey("alert_asr_enabled")
         val ALERT_ASR_MAKRUH_ENABLED = booleanPreferencesKey("alert_asr_makruh_enabled")
@@ -167,10 +170,13 @@ class UserPreferencesRepository(private val context: Context) {
         val ALERT_ISHA_ENABLED = booleanPreferencesKey("alert_isha_enabled")
         val ALERT_ISHA_MAKRUH_ENABLED = booleanPreferencesKey("alert_isha_makruh_enabled")
         val ALERT_SAHRI_ENABLED = booleanPreferencesKey("alert_sahri_enabled")
+        val ALERT_AUTO_SAHRI_RAMADAN = booleanPreferencesKey("alert_auto_sahri_ramadan")
         val ALERT_SUNRISE_ENABLED = booleanPreferencesKey("alert_sunrise_enabled")
 
         val ALERT_FAJR_OFFSET = intPreferencesKey("alert_fajr_offset")
         val ALERT_FAJR_END_OFFSET = intPreferencesKey("alert_fajr_end_offset")
+        val ALERT_SUNRISE_MAKRUH_OFFSET = intPreferencesKey("alert_sunrise_makruh_offset")
+        val ALERT_ZAWAL_MAKRUH_OFFSET = intPreferencesKey("alert_zawal_makruh_offset")
         val ALERT_DHUHR_OFFSET = intPreferencesKey("alert_dhuhr_offset")
         val ALERT_ASR_OFFSET = intPreferencesKey("alert_asr_offset")
         val ALERT_ASR_MAKRUH_OFFSET = intPreferencesKey("alert_asr_makruh_offset")
@@ -233,6 +239,7 @@ class UserPreferencesRepository(private val context: Context) {
         val HOME_USE_FLOATING_NAV = booleanPreferencesKey("home_use_floating_nav")
         val HOME_NAV_BAR_HIDE_MODE = intPreferencesKey("home_nav_bar_hide_mode")
         val PERMISSIONS_CONFIRMED = booleanPreferencesKey("permissions_confirmed")
+        val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val SETTINGS_UPDATED_AT_MS = longPreferencesKey("settings_updated_at_ms")
         val LAST_CLOUD_SYNCED_UID = stringPreferencesKey("last_cloud_synced_uid")
     }
@@ -337,18 +344,23 @@ class UserPreferencesRepository(private val context: Context) {
                 vibrateOnAlert = prefs[Keys.ALERT_VIBRATE] ?: true,
                 respectSilentMode = prefs[Keys.ALERT_RESPECT_SILENT] ?: true,
                 useAlarmAudioStream = prefs[Keys.ALERT_USE_ALARM_STREAM] ?: false,
-                fajrEnabled = prefs[Keys.ALERT_FAJR_ENABLED] ?: false,
+                fajrEnabled = prefs[Keys.ALERT_FAJR_ENABLED] ?: true,
                 fajrEndEnabled = prefs[Keys.ALERT_FAJR_END_ENABLED] ?: false,
-                dhuhrEnabled = prefs[Keys.ALERT_DHUHR_ENABLED] ?: false,
-                asrEnabled = prefs[Keys.ALERT_ASR_ENABLED] ?: false,
-                asrMakruhEnabled = prefs[Keys.ALERT_ASR_MAKRUH_ENABLED] ?: false,
-                maghribEnabled = prefs[Keys.ALERT_MAGHRIB_ENABLED] ?: false,
-                ishaEnabled = prefs[Keys.ALERT_ISHA_ENABLED] ?: false,
-                ishaMakruhEnabled = prefs[Keys.ALERT_ISHA_MAKRUH_ENABLED] ?: false,
+                sunriseMakruhEnabled = prefs[Keys.ALERT_SUNRISE_MAKRUH_ENABLED] ?: true,
+                zawalMakruhEnabled = prefs[Keys.ALERT_ZAWAL_MAKRUH_ENABLED] ?: true,
+                dhuhrEnabled = prefs[Keys.ALERT_DHUHR_ENABLED] ?: true,
+                asrEnabled = prefs[Keys.ALERT_ASR_ENABLED] ?: true,
+                asrMakruhEnabled = prefs[Keys.ALERT_ASR_MAKRUH_ENABLED] ?: true,
+                maghribEnabled = prefs[Keys.ALERT_MAGHRIB_ENABLED] ?: true,
+                ishaEnabled = prefs[Keys.ALERT_ISHA_ENABLED] ?: true,
+                ishaMakruhEnabled = prefs[Keys.ALERT_ISHA_MAKRUH_ENABLED] ?: true,
                 sahriEnabled = prefs[Keys.ALERT_SAHRI_ENABLED] ?: false,
+                autoEnableSahriInRamadan = prefs[Keys.ALERT_AUTO_SAHRI_RAMADAN] ?: true,
                 sunriseEnabled = prefs[Keys.ALERT_SUNRISE_ENABLED] ?: false,
                 fajrOffsetMins = prefs[Keys.ALERT_FAJR_OFFSET] ?: 0,
                 fajrEndOffsetMins = prefs[Keys.ALERT_FAJR_END_OFFSET] ?: -15,
+                sunriseMakruhOffsetMins = prefs[Keys.ALERT_SUNRISE_MAKRUH_OFFSET] ?: 0,
+                zawalMakruhOffsetMins = prefs[Keys.ALERT_ZAWAL_MAKRUH_OFFSET] ?: 0,
                 dhuhrOffsetMins = prefs[Keys.ALERT_DHUHR_OFFSET] ?: 0,
                 asrOffsetMins = prefs[Keys.ALERT_ASR_OFFSET] ?: 0,
                 asrMakruhOffsetMins = prefs[Keys.ALERT_ASR_MAKRUH_OFFSET] ?: 0,
@@ -377,6 +389,7 @@ class UserPreferencesRepository(private val context: Context) {
             ),
             amalsCatalog = AmalDefinition.parseList(prefs[Keys.AMAL_CUSTOM_LIST_JSON]),
             permissionsConfirmed = prefs[Keys.PERMISSIONS_CONFIRMED] ?: false,
+            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: (prefs[Keys.PERMISSIONS_CONFIRMED] ?: false),
             settingsUpdatedAtMs = prefs[Keys.SETTINGS_UPDATED_AT_MS] ?: 0L
         ).also { snapshot ->
             cachedSnapshot = snapshot
@@ -778,6 +791,8 @@ class UserPreferencesRepository(private val context: Context) {
             when (target) {
                 PrayerAlertTarget.FAJR -> prefs[Keys.ALERT_FAJR_ENABLED] = enabled
                 PrayerAlertTarget.FAJR_END -> prefs[Keys.ALERT_FAJR_END_ENABLED] = enabled
+                PrayerAlertTarget.SUNRISE_MAKRUH -> prefs[Keys.ALERT_SUNRISE_MAKRUH_ENABLED] = enabled
+                PrayerAlertTarget.ZAWAL_MAKRUH -> prefs[Keys.ALERT_ZAWAL_MAKRUH_ENABLED] = enabled
                 PrayerAlertTarget.DHUHR -> prefs[Keys.ALERT_DHUHR_ENABLED] = enabled
                 PrayerAlertTarget.ASR -> prefs[Keys.ALERT_ASR_ENABLED] = enabled
                 PrayerAlertTarget.ASR_MAKRUH -> prefs[Keys.ALERT_ASR_MAKRUH_ENABLED] = enabled
@@ -800,6 +815,21 @@ class UserPreferencesRepository(private val context: Context) {
         }
     }
 
+    suspend fun setAllFourMakruhAlertsEnabled(enabled: Boolean) {
+        editUserSettings { prefs ->
+            prefs[Keys.ALERT_SUNRISE_MAKRUH_ENABLED] = enabled
+            prefs[Keys.ALERT_ZAWAL_MAKRUH_ENABLED] = enabled
+            prefs[Keys.ALERT_ASR_MAKRUH_ENABLED] = enabled
+            prefs[Keys.ALERT_ISHA_MAKRUH_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setAutoEnableSahriInRamadan(enabled: Boolean) {
+        editUserSettings { prefs ->
+            prefs[Keys.ALERT_AUTO_SAHRI_RAMADAN] = enabled
+        }
+    }
+
     suspend fun setTargetAlertOffset(target: PrayerAlertTarget, offsetMinutes: Int) {
         editUserSettings { prefs ->
             val clamped = if (target == PrayerAlertTarget.FAJR && offsetMinutes == FAJR_OFFSET_15M_BEFORE_END) {
@@ -810,6 +840,8 @@ class UserPreferencesRepository(private val context: Context) {
             when (target) {
                 PrayerAlertTarget.FAJR -> prefs[Keys.ALERT_FAJR_OFFSET] = clamped
                 PrayerAlertTarget.FAJR_END -> prefs[Keys.ALERT_FAJR_END_OFFSET] = clamped
+                PrayerAlertTarget.SUNRISE_MAKRUH -> prefs[Keys.ALERT_SUNRISE_MAKRUH_OFFSET] = clamped
+                PrayerAlertTarget.ZAWAL_MAKRUH -> prefs[Keys.ALERT_ZAWAL_MAKRUH_OFFSET] = clamped
                 PrayerAlertTarget.DHUHR -> prefs[Keys.ALERT_DHUHR_OFFSET] = clamped
                 PrayerAlertTarget.ASR -> prefs[Keys.ALERT_ASR_OFFSET] = clamped
                 PrayerAlertTarget.ASR_MAKRUH -> prefs[Keys.ALERT_ASR_MAKRUH_OFFSET] = clamped
@@ -931,6 +963,15 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setPermissionsConfirmed(confirmed: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[Keys.PERMISSIONS_CONFIRMED] = confirmed
+            if (confirmed && prefs[Keys.ONBOARDING_COMPLETED] == null) {
+                prefs[Keys.ONBOARDING_COMPLETED] = false
+            }
+        }
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.ONBOARDING_COMPLETED] = completed
         }
     }
 
@@ -1047,6 +1088,8 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.ALERT_USE_ALARM_STREAM] = a.useAlarmAudioStream
             prefs[Keys.ALERT_FAJR_ENABLED] = a.fajrEnabled
             prefs[Keys.ALERT_FAJR_END_ENABLED] = a.fajrEndEnabled
+            prefs[Keys.ALERT_SUNRISE_MAKRUH_ENABLED] = a.sunriseMakruhEnabled
+            prefs[Keys.ALERT_ZAWAL_MAKRUH_ENABLED] = a.zawalMakruhEnabled
             prefs[Keys.ALERT_DHUHR_ENABLED] = a.dhuhrEnabled
             prefs[Keys.ALERT_ASR_ENABLED] = a.asrEnabled
             prefs[Keys.ALERT_ASR_MAKRUH_ENABLED] = a.asrMakruhEnabled
@@ -1054,9 +1097,12 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.ALERT_ISHA_ENABLED] = a.ishaEnabled
             prefs[Keys.ALERT_ISHA_MAKRUH_ENABLED] = a.ishaMakruhEnabled
             prefs[Keys.ALERT_SAHRI_ENABLED] = a.sahriEnabled
+            prefs[Keys.ALERT_AUTO_SAHRI_RAMADAN] = a.autoEnableSahriInRamadan
             prefs[Keys.ALERT_SUNRISE_ENABLED] = a.sunriseEnabled
             prefs[Keys.ALERT_FAJR_OFFSET] = a.fajrOffsetMins
             prefs[Keys.ALERT_FAJR_END_OFFSET] = a.fajrEndOffsetMins
+            prefs[Keys.ALERT_SUNRISE_MAKRUH_OFFSET] = a.sunriseMakruhOffsetMins
+            prefs[Keys.ALERT_ZAWAL_MAKRUH_OFFSET] = a.zawalMakruhOffsetMins
             prefs[Keys.ALERT_DHUHR_OFFSET] = a.dhuhrOffsetMins
             prefs[Keys.ALERT_ASR_OFFSET] = a.asrOffsetMins
             prefs[Keys.ALERT_ASR_MAKRUH_OFFSET] = a.asrMakruhOffsetMins

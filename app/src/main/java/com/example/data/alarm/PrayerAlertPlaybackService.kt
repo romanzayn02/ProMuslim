@@ -727,6 +727,22 @@ class PrayerAlertPlaybackService : Service() {
                     "ফজরের ওয়াক্ত শেষ হতে $mins মিনিট বাকি — দ্রুত সালাত আদায় করুন" to
                         "$mins minutes remaining before Fajr waqt ends"
                 }
+                target == PrayerAlertTarget.SUNRISE_MAKRUH && offsetMins < 0 -> {
+                    "সূর্যোদয়ের নিষিদ্ধ (মাকরূহ) সময় শুরু হতে ${abs(offsetMins)} মিনিট বাকি — ফজর বাকি থাকলে দ্রুত আদায় করুন" to
+                        "Sunrise forbidden (Makruh) window starts in ${abs(offsetMins)} min — offer Fajr now"
+                }
+                target == PrayerAlertTarget.SUNRISE_MAKRUH -> {
+                    "সূর্যোদয়ের নিষিদ্ধ (মাকরূহ) সময় শুরু হয়েছে — এখন সকল নামাজ পড়া নিষিদ্ধ" to
+                        "Sunrise forbidden (Makruh) window has started — pause all prayers until sunlight clears"
+                }
+                target == PrayerAlertTarget.ZAWAL_MAKRUH && offsetMins < 0 -> {
+                    "দ্বিপ্রহর যাওয়ালের নিষিদ্ধ (মাকরূহ) সময় শুরু হতে ${abs(offsetMins)} মিনিট বাকি" to
+                        "Midday Zawal forbidden (Makruh) window begins in ${abs(offsetMins)} min"
+                }
+                target == PrayerAlertTarget.ZAWAL_MAKRUH -> {
+                    "দ্বিপ্রহর যাওয়ালের নিষিদ্ধ (মাকরূহ) সময় শুরু হয়েছে — যোহরের পূর্ব পর্যন্ত নামাজ স্থগিত রাখুন" to
+                        "Midday Zawal forbidden (Makruh) window has started — pause prayers until Dhuhr enters"
+                }
                 target == PrayerAlertTarget.ASR_MAKRUH && offsetMins < 0 -> {
                     "আসরের মাকরূহ সময় শুরু হতে ${abs(offsetMins)} মিনিট বাকি — এখনই আসরের ফরজ আদায় করুন" to
                         "Asr Makruh starts in ${abs(offsetMins)} min — offer Asr now"

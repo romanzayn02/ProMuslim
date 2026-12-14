@@ -48,6 +48,22 @@ class PrayerAlertReceiver : BroadcastReceiver() {
                 return
             }
 
+            ACTION_DAILY_ROLLOVER_SYNC -> {
+                val appCtx = context.applicationContext
+                val pendingResult = goAsync()
+                val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+                receiverScope.launch {
+                    try {
+                        PrayerAlertScheduler(appCtx).scheduleAllFromStoredPreferences()
+                        com.example.widget.PrayerWidgetProvider.refreshAllWidgets(appCtx)
+                    } finally {
+                        pendingResult.finish()
+                        receiverScope.cancel()
+                    }
+                }
+                return
+            }
+
             ACTION_WAQT_ALARM_FIRED -> {
                 val appCtx = context.applicationContext
                 val isTestFlag = intent.getBooleanExtra(PrayerAlertPlaybackService.EXTRA_IS_TEST_ALERT, false)
@@ -196,5 +212,6 @@ class PrayerAlertReceiver : BroadcastReceiver() {
         const val ACTION_WAQT_ALARM_FIRED = "com.example.action.WAQT_ALARM_FIRED"
         const val ACTION_DISMISS_ACTIVE_ALERT = "com.example.action.DISMISS_ACTIVE_ALERT"
         const val ACTION_AUTO_RESUME_ALERTS = "com.example.action.AUTO_RESUME_ALERTS"
+        const val ACTION_DAILY_ROLLOVER_SYNC = "com.example.action.DAILY_ROLLOVER_SYNC"
     }
 }

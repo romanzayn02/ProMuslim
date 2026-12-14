@@ -154,6 +154,7 @@ fun SettingsScreen(
     onSignInWithGoogle: () -> Unit = {},
     onSyncNow: () -> Unit = {},
     onSignOut: () -> Unit = {},
+    onOpenSetupWizard: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -226,6 +227,8 @@ fun SettingsScreen(
             onSuspendNotificationsWithPreset = alertCallbacks.onSuspendNotificationsWithPreset,
             onResumeNotifications = alertCallbacks.onResumeNotifications,
             onSetAllFiveFardAlerts = alertCallbacks.onSetAllFiveFardAlerts,
+            onSetAllFourMakruhAlerts = alertCallbacks.onSetAllFourMakruhAlerts,
+            onSetAutoEnableSahriInRamadan = alertCallbacks.onSetAutoEnableSahriInRamadan,
             onSetTargetEnabled = alertCallbacks.onSetTargetEnabled,
             onSetTargetOffset = alertCallbacks.onSetTargetOffset,
             onSelectSoundOption = alertCallbacks.onSelectSoundOption,
@@ -1328,6 +1331,59 @@ fun SettingsScreen(
                             onCheckedChange = onSetUseBanglaDigits,
                             testTag = "switch_bangla_digits"
                         )
+                    }
+                }
+            }
+
+            // 9. Re-run Guided Setup Wizard
+            if (matches("setup wizard onboarding first time reset guide সেটআপ উইজার্ড প্রাথমিক")) {
+                item(key = "cat_setup_wizard") {
+                    AdaptiveDesignSurface(
+                        onClick = onOpenSetupWizard,
+                        shape = RoundedCornerShape(22.dp),
+                        tone = SurfaceTone.SUBTLE,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_rerun_setup_wizard")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.RestartAlt,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = AppStrings.tr(
+                                        lang,
+                                        "প্রাথমিক সেটআপ উইজার্ড পুনরায় চালু করুন",
+                                        "Re-run First-Time Setup Wizard"
+                                    ),
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                )
+                                Text(
+                                    text = AppStrings.tr(
+                                        lang,
+                                        "গুগল সাইন-ইন, লোকেশন, ফিকহ, ৪ মাকরূহ এলার্ট ও থিম ধাপে ধাপে সেট করুন",
+                                        "Walk through Google Sign-In, location, fiqh, 4 Makruh alerts & theme step by step"
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }

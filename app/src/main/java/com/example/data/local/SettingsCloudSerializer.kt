@@ -28,7 +28,7 @@ import org.json.JSONObject
  * Pure JSON serializer/deserializer for syncing the entire [UserSettingsSnapshot]
  * to and from Cloud Firestore (`/users/{uid}/settings/app_settings`).
  *
- * Excludes strictly device-local runtime flags (`permissionsConfirmed`) and device-local
+ * Excludes strictly device-local runtime flags (`permissionsConfirmed`, `onboardingCompleted`) and device-local
  * filesystem paths (`customAudioPath`, which cannot be read across devices).
  */
 object SettingsCloudSerializer {
@@ -125,6 +125,8 @@ object SettingsCloudSerializer {
             put("useAlarmAudioStream", a.useAlarmAudioStream)
             put("fajrEnabled", a.fajrEnabled)
             put("fajrEndEnabled", a.fajrEndEnabled)
+            put("sunriseMakruhEnabled", a.sunriseMakruhEnabled)
+            put("zawalMakruhEnabled", a.zawalMakruhEnabled)
             put("dhuhrEnabled", a.dhuhrEnabled)
             put("asrEnabled", a.asrEnabled)
             put("asrMakruhEnabled", a.asrMakruhEnabled)
@@ -132,9 +134,12 @@ object SettingsCloudSerializer {
             put("ishaEnabled", a.ishaEnabled)
             put("ishaMakruhEnabled", a.ishaMakruhEnabled)
             put("sahriEnabled", a.sahriEnabled)
+            put("autoEnableSahriInRamadan", a.autoEnableSahriInRamadan)
             put("sunriseEnabled", a.sunriseEnabled)
             put("fajrOffsetMins", a.fajrOffsetMins)
             put("fajrEndOffsetMins", a.fajrEndOffsetMins)
+            put("sunriseMakruhOffsetMins", a.sunriseMakruhOffsetMins)
+            put("zawalMakruhOffsetMins", a.zawalMakruhOffsetMins)
             put("dhuhrOffsetMins", a.dhuhrOffsetMins)
             put("asrOffsetMins", a.asrOffsetMins)
             put("asrMakruhOffsetMins", a.asrMakruhOffsetMins)
@@ -307,6 +312,8 @@ object SettingsCloudSerializer {
                 useAlarmAudioStream = alertObj.optBoolean("useAlarmAudioStream", currentLocal.prayerAlerts.useAlarmAudioStream),
                 fajrEnabled = alertObj.optBoolean("fajrEnabled", currentLocal.prayerAlerts.fajrEnabled),
                 fajrEndEnabled = alertObj.optBoolean("fajrEndEnabled", currentLocal.prayerAlerts.fajrEndEnabled),
+                sunriseMakruhEnabled = alertObj.optBoolean("sunriseMakruhEnabled", currentLocal.prayerAlerts.sunriseMakruhEnabled),
+                zawalMakruhEnabled = alertObj.optBoolean("zawalMakruhEnabled", currentLocal.prayerAlerts.zawalMakruhEnabled),
                 dhuhrEnabled = alertObj.optBoolean("dhuhrEnabled", currentLocal.prayerAlerts.dhuhrEnabled),
                 asrEnabled = alertObj.optBoolean("asrEnabled", currentLocal.prayerAlerts.asrEnabled),
                 asrMakruhEnabled = alertObj.optBoolean("asrMakruhEnabled", currentLocal.prayerAlerts.asrMakruhEnabled),
@@ -314,9 +321,15 @@ object SettingsCloudSerializer {
                 ishaEnabled = alertObj.optBoolean("ishaEnabled", currentLocal.prayerAlerts.ishaEnabled),
                 ishaMakruhEnabled = alertObj.optBoolean("ishaMakruhEnabled", currentLocal.prayerAlerts.ishaMakruhEnabled),
                 sahriEnabled = alertObj.optBoolean("sahriEnabled", currentLocal.prayerAlerts.sahriEnabled),
+                autoEnableSahriInRamadan = alertObj.optBoolean(
+                    "autoEnableSahriInRamadan",
+                    currentLocal.prayerAlerts.autoEnableSahriInRamadan
+                ),
                 sunriseEnabled = alertObj.optBoolean("sunriseEnabled", currentLocal.prayerAlerts.sunriseEnabled),
                 fajrOffsetMins = alertObj.optInt("fajrOffsetMins", currentLocal.prayerAlerts.fajrOffsetMins),
                 fajrEndOffsetMins = alertObj.optInt("fajrEndOffsetMins", currentLocal.prayerAlerts.fajrEndOffsetMins),
+                sunriseMakruhOffsetMins = alertObj.optInt("sunriseMakruhOffsetMins", currentLocal.prayerAlerts.sunriseMakruhOffsetMins),
+                zawalMakruhOffsetMins = alertObj.optInt("zawalMakruhOffsetMins", currentLocal.prayerAlerts.zawalMakruhOffsetMins),
                 dhuhrOffsetMins = alertObj.optInt("dhuhrOffsetMins", currentLocal.prayerAlerts.dhuhrOffsetMins),
                 asrOffsetMins = alertObj.optInt("asrOffsetMins", currentLocal.prayerAlerts.asrOffsetMins),
                 asrMakruhOffsetMins = alertObj.optInt("asrMakruhOffsetMins", currentLocal.prayerAlerts.asrMakruhOffsetMins),

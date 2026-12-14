@@ -75,6 +75,8 @@ data class PrayerAlertUiCallbacks(
     val onSuspendNotificationsWithPreset: (NotificationSuspendPreset) -> Unit = {},
     val onResumeNotifications: () -> Unit = {},
     val onSetAllFiveFardAlerts: (Boolean) -> Unit = {},
+    val onSetAllFourMakruhAlerts: (Boolean) -> Unit = {},
+    val onSetAutoEnableSahriInRamadan: (Boolean) -> Unit = {},
     val onSetTargetEnabled: (PrayerAlertTarget, Boolean) -> Unit = { _, _ -> },
     val onSetTargetOffset: (PrayerAlertTarget, Int) -> Unit = { _, _ -> },
     val onSelectSoundOption: (PrayerAlertSoundOption) -> Unit = {},
@@ -188,6 +190,15 @@ class PrayerViewModel(
             initialValue = UserPreferencesRepository.cachedSnapshot?.permissionsConfirmed
         )
 
+    val onboardingCompletedState: StateFlow<Boolean?> = prefs.settingsFlow
+        .map<UserSettingsSnapshot, Boolean?> { it.onboardingCompleted }
+        .distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = UserPreferencesRepository.cachedSnapshot?.onboardingCompleted
+        )
+
     /**
      * 1-second clock exposed exclusively to tiny leaf countdown text composables on Home.
      */
@@ -200,6 +211,8 @@ class PrayerViewModel(
         onSuspendNotificationsWithPreset = ::suspendNotificationsWithPreset,
         onResumeNotifications = ::resumeNotifications,
         onSetAllFiveFardAlerts = ::setAllFiveFardAlerts,
+        onSetAllFourMakruhAlerts = ::setAllFourMakruhAlerts,
+        onSetAutoEnableSahriInRamadan = ::setAutoEnableSahriInRamadan,
         onSetTargetEnabled = ::setTargetAlertEnabled,
         onSetTargetOffset = ::setTargetAlertOffset,
         onSelectSoundOption = ::selectAlertSoundOption,
@@ -574,6 +587,7 @@ class PrayerViewModel(
                             customIsha = s.customIshaAngle,
                             offsets = s.waqtOffsets,
                             sahriWarn = s.sahriWarningMinutes,
+                            hijriOffset = s.hijriDayOffset,
                             forbiddenBuffer = s.forbiddenBufferMinutes,
                             onlyProper = s.onlyProperSalahTimes,
                             use24h = s.use24HourFormat,
@@ -969,6 +983,24 @@ class PrayerViewModel(
         }
     }
 
+    fun completeFirstTimeSetup() {
+        viewModelScope.launch {
+            stopAlertPreview()
+            prefs.setOnboardingCompleted(true)
+            refreshAlertScheduleNow()
+            PrayerWidgetProvider.refreshAllWidgets(
+                context = appContext,
+                preloadedSettings = settingsState.value.copy(onboardingCompleted = true)
+            )
+        }
+    }
+
+    fun reopenFirstTimeSetup() {
+        viewModelScope.launch {
+            prefs.setOnboardingCompleted(false)
+        }
+    }
+
     fun dismissEnableLocationPrompt() {
         _shouldPromptEnableLocation.value = false
     }
@@ -1065,6 +1097,20 @@ class PrayerViewModel(
     fun setAllFiveFardAlerts(enabled: Boolean) {
         viewModelScope.launch {
             prefs.setAllFiveFardAlertsEnabled(enabled)
+            _alertStatusMessage.value = null
+        }
+    }
+
+    fun setAllFourMakruhAlerts(enabled: Boolean) {
+        viewModelScope.launch {
+            prefs.setAllFourMakruhAlertsEnabled(enabled)
+            _alertStatusMessage.value = null
+        }
+    }
+
+    fun setAutoEnableSahriInRamadan(enabled: Boolean) {
+        viewModelScope.launch {
+            prefs.setAutoEnableSahriInRamadan(enabled)
             _alertStatusMessage.value = null
         }
     }
@@ -1311,6 +1357,7 @@ class PrayerViewModel(
         val customIsha: Double,
         val offsets: com.example.domain.model.WaqtMinuteOffsets,
         val sahriWarn: Int,
+        val hijriOffset: Int,
         val forbiddenBuffer: Int,
         val onlyProper: Boolean,
         val use24h: Boolean,

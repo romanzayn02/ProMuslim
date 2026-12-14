@@ -117,6 +117,8 @@ fun PrayerAlarmsBottomSheet(
     onSuspendNotificationsWithPreset: (NotificationSuspendPreset) -> Unit = {},
     onResumeNotifications: () -> Unit = {},
     onSetAllFiveFardAlerts: (Boolean) -> Unit,
+    onSetAllFourMakruhAlerts: (Boolean) -> Unit = {},
+    onSetAutoEnableSahriInRamadan: (Boolean) -> Unit = {},
     onSetTargetEnabled: (PrayerAlertTarget, Boolean) -> Unit,
     onSetTargetOffset: (PrayerAlertTarget, Int) -> Unit,
     onSelectSoundOption: (PrayerAlertSoundOption) -> Unit,
@@ -586,6 +588,123 @@ fun PrayerAlarmsBottomSheet(
                                 onSetAllFiveFardAlerts(enable)
                             },
                             modifier = Modifier.testTag("switch_all_five_fard_alerts")
+                        )
+                    }
+                }
+            }
+
+            // Master 4 Makruh / Forbidden Windows Toggle Card
+            item {
+                val allFourMakruhEnabled = alertsSettings.activeMakruhCount == 4
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (allFourMakruhEnabled) {
+                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        }
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (allFourMakruhEnabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outlineVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = AppStrings.tr(
+                                    lang,
+                                    "সকল ৪টি মাকরূহ / নিষিদ্ধ সময়ের এলার্ট",
+                                    "All 4 Makruh / Forbidden Time Alerts"
+                                ),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                            Text(
+                                text = AppStrings.digits(
+                                    AppStrings.tr(
+                                        lang,
+                                        "সক্রিয়: ${alertsSettings.activeMakruhCount}/৪ (সূর্যোদয়, যাওয়াল, সূর্যাস্ত, মধ্যরাত)",
+                                        "Active: ${alertsSettings.activeMakruhCount}/4 (Sunrise, Zawal, Sunset, Midnight)"
+                                    ),
+                                    useBnDigits
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        AdaptiveSwitch(
+                            checked = allFourMakruhEnabled,
+                            onCheckedChange = { enable ->
+                                if (enable && !hasPostNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                onSetAllFourMakruhAlerts(enable)
+                            },
+                            modifier = Modifier.testTag("switch_all_four_makruh_alerts")
+                        )
+                    }
+                }
+            }
+
+            // Auto-Enable Sahri in Ramadan Card
+            item {
+                val autoSahri = alertsSettings.autoEnableSahriInRamadan
+                Card(
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (autoSahri) {
+                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                        }
+                    ),
+                    border = BorderStroke(
+                        1.dp,
+                        if (autoSahri) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = AppStrings.tr(
+                                    lang,
+                                    "রমজানে সাহরীর এলার্ট স্বয়ংক্রিয় চালু",
+                                    "Auto-Enable Sahri Alert in Ramadan"
+                                ),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                            Text(
+                                text = AppStrings.tr(
+                                    lang,
+                                    "পবিত্র রমজান মাসে সাহরীর এলার্ট নিজে থেকেই চালু হবে এবং ঈদে বন্ধ হবে (নফল রোজার জন্য নিচ থেকে আলাদাভাবে চালু রাখুন)",
+                                    "Turns on automatically throughout Ramadan and turns off at Eid (toggle Sahri below directly for year-round fasts)"
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        AdaptiveSwitch(
+                            checked = autoSahri,
+                            onCheckedChange = { enable ->
+                                if (enable && !hasPostNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
+                                onSetAutoEnableSahriInRamadan(enable)
+                            },
+                            modifier = Modifier.testTag("switch_auto_sahri_ramadan")
                         )
                     }
                 }
@@ -1076,10 +1195,15 @@ fun PrayerAlarmsBottomSheet(
                                 HorizontalDivider()
                             }
                             val enabled = alertsSettings.isEnabled(target)
+                            val autoSahriActiveNote = target == PrayerAlertTarget.SAHRI &&
+                                !enabled &&
+                                alertsSettings.autoEnableSahriInRamadan
                             val currentOffset = alertsSettings.offsetMinutes(target)
                             val availableOffsets = when (target) {
                                 PrayerAlertTarget.FAJR -> listOf(0, -5, -10, -15, -30, FAJR_OFFSET_15M_BEFORE_END)
                                 PrayerAlertTarget.FAJR_END -> listOf(-15, -10, -20, -30)
+                                PrayerAlertTarget.SUNRISE_MAKRUH,
+                                PrayerAlertTarget.ZAWAL_MAKRUH,
                                 PrayerAlertTarget.ASR_MAKRUH -> listOf(0, -5, -10, -15)
                                 PrayerAlertTarget.ISHA_MAKRUH -> listOf(0, -10, -15, -30)
                                 PrayerAlertTarget.SAHRI -> listOf(-30, -20, -15, -10, -5)
@@ -1109,9 +1233,17 @@ fun PrayerAlarmsBottomSheet(
                                             )
                                         }
                                         Text(
-                                            text = formatOffsetDescription(target, currentOffset, lang, useBnDigits),
+                                            text = if (autoSahriActiveNote) {
+                                                AppStrings.tr(
+                                                    lang,
+                                                    "রমজানে স্বয়ংক্রিয়ভাবে চালু হবে (${formatOffsetDescription(target, currentOffset, lang, useBnDigits)})",
+                                                    "Auto-enabled in Ramadan (${formatOffsetDescription(target, currentOffset, lang, useBnDigits)})"
+                                                )
+                                            } else {
+                                                formatOffsetDescription(target, currentOffset, lang, useBnDigits)
+                                            },
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = if (enabled) {
+                                            color = if (enabled || autoSahriActiveNote) {
                                                 if (target.isMakruhTarget) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                             } else {
                                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -1130,7 +1262,7 @@ fun PrayerAlarmsBottomSheet(
                                     )
                                 }
 
-                                if (enabled) {
+                                if (enabled || autoSahriActiveNote) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1247,6 +1379,30 @@ private fun formatOffsetDescription(
                 lang,
                 "ফজরের ওয়াক্ত শেষ হওয়ার ${abs(mins)} মিনিট আগে ঐচ্ছিক সতর্কতা দিবে",
                 "Optional reminder ${abs(mins)} min before Fajr waqt ends"
+            )
+        target == PrayerAlertTarget.SUNRISE_MAKRUH && mins == 0 ->
+            AppStrings.tr(
+                lang,
+                "সূর্যোদয়ের নিষিদ্ধ (মাকরূহ) সময় শুরু হলেই সতর্ক করবে",
+                "Alerts right when Sunrise forbidden (Makruh) window starts"
+            )
+        target == PrayerAlertTarget.SUNRISE_MAKRUH && mins < 0 ->
+            AppStrings.tr(
+                lang,
+                "সূর্যোদয়ের নিষিদ্ধ সময় শুরু হওয়ার ${abs(mins)} মিনিট আগে সতর্ক করবে",
+                "Warns ${abs(mins)} min before Sunrise forbidden window starts"
+            )
+        target == PrayerAlertTarget.ZAWAL_MAKRUH && mins == 0 ->
+            AppStrings.tr(
+                lang,
+                "দ্বিপ্রহর যাওয়ালের নিষিদ্ধ (মাকরূহ) সময় শুরু হলেই সতর্ক করবে",
+                "Alerts right when Midday Zawal forbidden window starts"
+            )
+        target == PrayerAlertTarget.ZAWAL_MAKRUH && mins < 0 ->
+            AppStrings.tr(
+                lang,
+                "দ্বিপ্রহর যাওয়ালের নিষিদ্ধ সময় শুরু হওয়ার ${abs(mins)} মিনিট আগে সতর্ক করবে",
+                "Warns ${abs(mins)} min before Midday Zawal forbidden window starts"
             )
         target == PrayerAlertTarget.ASR_MAKRUH && mins == 0 ->
             AppStrings.tr(
