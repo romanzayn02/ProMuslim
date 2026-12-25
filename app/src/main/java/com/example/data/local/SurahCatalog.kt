@@ -134,6 +134,34 @@ object SurahCatalog {
         s(114, "الناس", "An-Nas", "Mankind", "আন-নাস", "মানবজাতি", "Meccan", 6)
     )
 
+    /**
+     * Frequently recited Salah Surahs (Al-Fatihah, Ad-Duha to Al-Qadr, Al-Asr, and last 10 Surahs).
+     */
+    val salahSurahNumbers: List<Int> = listOf(
+        1, 93, 94, 95, 97, 103, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114
+    )
+
+    /**
+     * Juz' Amma / Para 30 (Surah An-Naba 78 through Surah An-Nas 114).
+     */
+    val juzAmmaSurahNumbers: List<Int> = (78..114).toList()
+
+    /**
+     * Returns the inclusive 1-based global ayah range for a given Surah (1..114),
+     * e.g., Surah 1 -> 1..7, Surah 2 -> 8..293, Surah 114 -> 6231..6236.
+     */
+    fun globalAyahRangeForSurah(surahNumber: Int): IntRange {
+        if (surahNumber !in 1..114) return IntRange.EMPTY
+        var start = 1
+        for (surah in all114Surahs) {
+            if (surah.number == surahNumber) {
+                return start until (start + surah.ayahCount)
+            }
+            start += surah.ayahCount
+        }
+        return IntRange.EMPTY
+    }
+
     val preBundledAyahs: List<AyahEntity> = listOf(
         // Surah 1: Al-Fatihah
         AyahEntity(1, "Al-Fatihah", "الفاتحة", 1, 1, "بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ", "In the name of Allah, the Entirely Merciful, the Especially Merciful.", "পরম করুণাময় অসীম দয়ালু আল্লাহর নামে শুরু করছি।", "https://cdn.islamic.network/quran/audio/128/ar.alafasy/1.mp3", 1),

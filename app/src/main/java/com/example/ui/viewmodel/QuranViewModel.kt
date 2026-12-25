@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.AppContainer
 import com.example.data.audio.AudioPlaybackState
+import com.example.data.audio.QuranAudioDownloadManager
+import com.example.data.audio.QuranAudioDownloadState
 import com.example.data.audio.QuranAudioPlayer
 import com.example.data.local.SurahCatalog
 import com.example.data.local.UserPreferencesRepository
@@ -44,14 +46,16 @@ data class QuranUiState(
     val lastRead: LastReadProgress = LastReadProgress(1, "Al-Fatihah", "الفاتحة", 1),
     val arabicFontSizeSp: Float = 28f,
     val readerState: SurahReaderState = SurahReaderState.Idle,
-    val audioState: AudioPlaybackState = AudioPlaybackState()
+    val audioState: AudioPlaybackState = AudioPlaybackState(),
+    val audioDownloadState: QuranAudioDownloadState = QuranAudioDownloadState()
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class QuranViewModel(
     private val repository: ProMuslimRepository,
     private val prefs: UserPreferencesRepository,
-    private val audioPlayer: QuranAudioPlayer
+    private val audioPlayer: QuranAudioPlayer,
+    private val audioDownloadManager: QuranAudioDownloadManager? = null
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -66,11 +70,13 @@ class QuranViewModel(
         if (surahNum == null) flowOf(emptyList()) else repository.observeAyahsForSurah(surahNum)
     }
 
+    private val downloadStateFlow = audioDownloadManager?.state ?: flowOf(QuranAudioDownloadState())
+
     val uiState: StateFlow<QuranUiState> = combine(
         repository.observeAllSurahs(),
         repository.observeBookmarkedAyahs(),
         prefs.settingsFlow,
-        audioPlayer.playbackState,
+        combine(audioPlayer.playbackState, downloadStateFlow) { play, dl -> play to dl },
         combine(
             _searchQuery,
             _selectedTabIndex,
@@ -82,7 +88,7 @@ class QuranViewModel(
         ) { q, tab, activeNum, ayahs, (fetching, err, targetAyah) ->
             ReaderOverlay(q, tab, activeNum, ayahs, fetching, err, targetAyah)
         }
-    ) { allSurahs, bookmarks, settings, audio, overlay ->
+    ) { allSurahs, bookmarks, settings, (audio, downloadState), overlay ->
         val query = overlay.query.trim()
         val asciiQuery = AppStrings.toAsciiDigits(query)
         val filtered = if (query.isEmpty()) {
@@ -140,7 +146,8 @@ class QuranViewModel(
             lastRead = settings.lastRead,
             arabicFontSizeSp = settings.arabicFontSizeSp,
             readerState = readerState,
-            audioState = audio
+            audioState = audio,
+            audioDownloadState = downloadState
         )
     }.stateIn(
         scope = viewModelScope,
@@ -260,6 +267,30 @@ class QuranViewModel(
         audioPlayer.stop()
     }
 
+    fun downloadSurahs(surahNumbers: List<Int>) {
+        audioDownloadManager?.downloadSurahs(surahNumbers)
+    }
+
+    fun downloadSingleSurah(surahNumber: Int) {
+        audioDownloadManager?.downloadSingleSurah(surahNumber)
+    }
+
+    fun cancelAudioDownloads() {
+        audioDownloadManager?.cancelDownloads()
+    }
+
+    fun deleteSurahAudio(surahNumber: Int) {
+        audioDownloadManager?.deleteSurahAudio(surahNumber)
+    }
+
+    fun deleteAllSurahAudio() {
+        audioDownloadManager?.deleteAllAudio()
+    }
+
+    fun clearAudioDownloadError() {
+        audioDownloadManager?.clearError()
+    }
+
     private data class ReaderOverlay(
         val query: String,
         val tabIndex: Int,
@@ -278,7 +309,8 @@ class QuranViewModel(
                     return QuranViewModel(
                         repository = container.repository,
                         prefs = container.preferencesRepository,
-                        audioPlayer = container.quranAudioPlayer
+                        audioPlayer = container.quranAudioPlayer,
+                        audioDownloadManager = container.quranAudioDownloadManager
                     ) as T
                 }
             }

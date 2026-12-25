@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.RecordVoiceOver
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TouchApp
@@ -58,7 +59,10 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -749,6 +753,7 @@ private fun HisnulMuslimDuasSection(
     val lang = LocalAppLanguage.current
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    var showPronunciation by rememberSaveable { mutableStateOf(true) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         AdaptiveSearchField(
@@ -783,6 +788,22 @@ private fun HisnulMuslimDuasSection(
                     }
                 )
             }
+            item {
+                FilterChip(
+                    selected = showPronunciation,
+                    onClick = { showPronunciation = !showPronunciation },
+                    shape = RoundedCornerShape(50),
+                    label = { Text(AppStrings.tr(lang, "উচ্চারণ", "Pronunciation")) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.RecordVoiceOver,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    modifier = Modifier.testTag("dua_pronunciation_toggle_chip")
+                )
+            }
             items(DuaCategory.entries) { cat ->
                 FilterChip(
                     selected = state.selectedDuaCategory == cat,
@@ -809,6 +830,7 @@ private fun HisnulMuslimDuasSection(
                     dua = dua,
                     currentCount = count,
                     isFavorite = isFav,
+                    showPronunciation = showPronunciation,
                     onToggleFavorite = { onToggleFavorite(dua.id) },
                     onTapCount = {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -833,6 +855,7 @@ private fun DuaReaderCard(
     dua: DuaItem,
     currentCount: Int,
     isFavorite: Boolean,
+    showPronunciation: Boolean = true,
     onToggleFavorite: () -> Unit,
     onTapCount: () -> Unit,
     onShare: () -> Unit
@@ -860,16 +883,37 @@ private fun DuaReaderCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.secondaryContainer
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Text(
-                        text = dua.category.label(lang),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
+                    val stepText = dua.stepBadge(lang)
+                    if (stepText.isNotBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.primaryContainer
+                        ) {
+                            Text(
+                                text = stepText,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                text = dua.category.label(lang),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                 }
 
                 Row {
@@ -913,11 +957,13 @@ private fun DuaReaderCard(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Text(
-                text = dua.pronunciation(lang),
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.primary
-            )
+            if (showPronunciation) {
+                Text(
+                    text = dua.pronunciation(lang),
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
 
             Text(
                 text = dua.translation(lang),

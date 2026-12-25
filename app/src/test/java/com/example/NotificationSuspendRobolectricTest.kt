@@ -249,4 +249,21 @@ class NotificationSuspendRobolectricTest {
         assertTrue(restoredMakruh.prayerAlerts.autoEnableSahriInRamadan)
         assertEquals(4, restoredMakruh.prayerAlerts.activeMakruhCount)
     }
+
+    @Test
+    fun `bundled quran text loader parses ndjson surah line preserving bookmarks and audio urls`() {
+        val sampleLine =
+            """{"s":112,"a":[[1,6222,30,"قُلْ هُوَ ٱللَّهُ أَحَدٌ","Say, He is Allah, One","বলুন, তিনি আল্লাহ, এক"],[2,6223,30,"ٱللَّهُ ٱلصَّمَدُ","Allah, the Eternal Refuge","আল্লাহ অমুখাপেক্ষী"]]}"""
+        val parsed = com.example.data.local.BundledQuranTextLoader.parseSurahLine(
+            line = sampleLine,
+            bookmarkedAyahNumbers = setOf(2)
+        )
+        assertEquals(2, parsed.size)
+        assertEquals(112, parsed[0].surahNumber)
+        assertEquals(6222, parsed[0].globalAyahNumber)
+        assertEquals("https://cdn.islamic.network/quran/audio/128/ar.alafasy/6222.mp3", parsed[0].audioUrl)
+        assertFalse(parsed[0].isBookmarked)
+        assertTrue(parsed[1].isBookmarked)
+        assertEquals("আল্লাহ অমুখাপেক্ষী", parsed[1].translationBn)
+    }
 }

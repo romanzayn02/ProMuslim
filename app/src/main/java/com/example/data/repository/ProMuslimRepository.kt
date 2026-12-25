@@ -1,7 +1,9 @@
 package com.example.data.repository
 
+import android.content.Context
 import com.example.data.local.AyahEntity
 import com.example.data.local.BangladeshDistrictsCatalog
+import com.example.data.local.BundledQuranTextLoader
 import com.example.data.local.DailyAmalCompletionEntity
 import com.example.data.local.DailyExcuseDayEntity
 import com.example.data.local.PrayerCompletionEntity
@@ -43,7 +45,8 @@ data class BaseTimingsRecord(
 class ProMuslimRepository(
     private val dao: ProMuslimDao,
     private val quranApi: AlQuranCloudApiService,
-    private val geocodingApi: GeocodingApiService
+    private val geocodingApi: GeocodingApiService,
+    private val appContext: Context? = null
 ) {
 
     private val pendingRemoteBookmarks: MutableSet<Pair<Int, Int>> = ConcurrentHashMap.newKeySet()
@@ -106,6 +109,30 @@ class ProMuslimRepository(
             val hasBangla = existing.isNotEmpty() && existing.first().translationBn.isNotBlank()
             if (!forceRefresh && existing.size >= expectedCount && expectedCount > 0 && hasBangla) {
                 return@withContext Result.success(Unit)
+            }
+
+            // Instant 100% offline load from bundled compressed 114-Surah text asset
+            if (!forceRefresh && appContext != null) {
+                val pendingForSurah = pendingRemoteBookmarks
+                    .filter { it.first == surahNumber }
+                    .map { it.second }
+                    .toSet()
+                val bookmarkedSet = dao.getBookmarkedAyahNumbersInSurah(surahNumber)
+                    .map { it.ayahNumberInSurah }
+                    .toSet() + pendingForSurah
+                val bundledEntities = BundledQuranTextLoader.loadSurahFromAssets(
+                    context = appContext,
+                    surahNumber = surahNumber,
+                    surahMeta = SurahCatalog.all114Surahs.firstOrNull { it.number == surahNumber },
+                    bookmarkedAyahNumbers = bookmarkedSet
+                )
+                if (bundledEntities.isNotEmpty()) {
+                    dao.upsertAyahs(bundledEntities)
+                    for (ayahNum in pendingForSurah) {
+                        pendingRemoteBookmarks.remove(surahNumber to ayahNum)
+                    }
+                    return@withContext Result.success(Unit)
+                }
             }
 
             runCatching {

@@ -31,12 +31,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TextDecrease
 import androidx.compose.material.icons.outlined.TextIncrease
@@ -74,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.audio.AudioPlaybackState
+import com.example.data.audio.QuranAudioDownloadState
 import com.example.domain.localization.AppStrings
 import com.example.domain.model.AyahItem
 import com.example.domain.model.DesignStyle
@@ -111,6 +114,10 @@ fun SurahReaderScreen(
     onSkipPreviousAyah: () -> Unit = {},
     onSkipNextAyah: () -> Unit = {},
     onStopAudio: () -> Unit,
+    audioDownloadState: QuranAudioDownloadState = QuranAudioDownloadState(),
+    onDownloadSurahAudio: (Int) -> Unit = {},
+    onDeleteSurahAudio: (Int) -> Unit = {},
+    onCancelAudioDownload: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler { onBack() }
@@ -407,6 +414,36 @@ fun SurahReaderScreen(
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (surah != null) {
+                                val isSurahDownloaded = surah.number in audioDownloadState.downloadedSurahs
+                                val isSurahDownloading = audioDownloadState.activeDownload?.queuedSurahNumbers?.contains(surah.number) == true
+                                IconButton(
+                                    onClick = {
+                                        when {
+                                            isSurahDownloading -> onCancelAudioDownload()
+                                            isSurahDownloaded -> onDeleteSurahAudio(surah.number)
+                                            else -> onDownloadSurahAudio(surah.number)
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("surah_reader_audio_download_button")
+                                ) {
+                                    when {
+                                        isSurahDownloading -> AdaptiveLoadingIndicator(modifier = Modifier.size(18.dp))
+                                        isSurahDownloaded -> Icon(
+                                            imageVector = Icons.Filled.CheckCircle,
+                                            contentDescription = AppStrings.tr(lang, "অডিও ডাউনলোড করা আছে (মুছতে ট্যাপ করুন)", "Audio downloaded (tap to remove)"),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                        else -> Icon(
+                                            imageVector = Icons.Outlined.Download,
+                                            contentDescription = AppStrings.tr(lang, "সূরার অডিও ডাউনলোড করুন", "Download Surah audio"),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
                             IconButton(
                                 onClick = { onAdjustFontSize(-2f) },
                                 modifier = Modifier

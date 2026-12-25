@@ -49,6 +49,7 @@ data class LastReadProgress(
 
 enum class DuaCategory(val labelEn: String, val labelBn: String) {
     ALL("All", "সকল দোয়া"),
+    INSIDE_SALAH("Inside Salah", "নামাজের দোয়া"),
     MORNING_EVENING("Morning & Evening", "সকাল ও সন্ধ্যা"),
     AFTER_SALAH("After Prayer", "নামাজের পর"),
     PROTECTION("Protection & Relief", "নিরাপত্তা ও মুক্তি"),
@@ -71,12 +72,15 @@ data class DuaItem(
     val translationBn: String,
     val referenceEn: String,
     val referenceBn: String,
-    val targetCount: Int
+    val targetCount: Int,
+    val stepBadgeEn: String = "",
+    val stepBadgeBn: String = ""
 ) {
     fun title(lang: AppLanguage) = if (lang == AppLanguage.BANGLA) titleBn else titleEn
     fun pronunciation(lang: AppLanguage) = if (lang == AppLanguage.BANGLA) pronunciationBn else transliterationEn
     fun translation(lang: AppLanguage) = if (lang == AppLanguage.BANGLA) translationBn else translationEn
     fun reference(lang: AppLanguage) = if (lang == AppLanguage.BANGLA) referenceBn else referenceEn
+    fun stepBadge(lang: AppLanguage) = if (lang == AppLanguage.BANGLA) stepBadgeBn else stepBadgeEn
 }
 
 data class AsmaUlHusnaItem(

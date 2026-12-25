@@ -2,7 +2,10 @@ package com.example
 
 import com.example.data.alarm.PrayerAlertScheduler
 import com.example.data.alarm.PrayerVoiceAnnouncer
+import com.example.data.local.AdhkarAndNamesCatalog
 import com.example.data.local.BangladeshDistrictsCatalog
+import com.example.data.local.SalahDuasCatalog
+import com.example.data.local.SurahCatalog
 import com.example.data.local.UserSettingsSnapshot
 import com.example.domain.calculator.SolarPrayerCalculator
 import com.example.domain.localization.AppStrings
@@ -11,6 +14,7 @@ import com.example.domain.model.AsrMadhab
 import com.example.domain.model.CalculationMethod
 import com.example.domain.model.CityLocation
 import com.example.domain.model.DailyAmalItem
+import com.example.domain.model.DuaCategory
 import com.example.domain.model.FAJR_OFFSET_15M_BEFORE_END
 import com.example.domain.model.HighLatitudeRule
 import com.example.domain.model.PrayerAlertSoundOption
@@ -1041,5 +1045,46 @@ class ExampleUnitTest {
                 nowMillis = lastRamadanEvening.timeInMillis
             ).isEmpty()
         )
+    }
+
+    @Test
+    fun `surah catalog global ayah ranges cover all 6236 ayahs accurately`() {
+        assertEquals(1..7, SurahCatalog.globalAyahRangeForSurah(1))
+        assertEquals(8..293, SurahCatalog.globalAyahRangeForSurah(2))
+        assertEquals(6231..6236, SurahCatalog.globalAyahRangeForSurah(114))
+        assertEquals(IntRange.EMPTY, SurahCatalog.globalAyahRangeForSurah(0))
+        assertEquals(IntRange.EMPTY, SurahCatalog.globalAyahRangeForSurah(115))
+
+        val totalAyahs = (1..114).sumOf { SurahCatalog.globalAyahRangeForSurah(it).count() }
+        assertEquals(6236, totalAyahs)
+        assertEquals(16, SurahCatalog.salahSurahNumbers.size)
+        assertEquals(37, SurahCatalog.juzAmmaSurahNumbers.size)
+    }
+
+    @Test
+    fun `salah duas catalog includes all essential step-by-step prayers with bilingual content`() {
+        val duas = SalahDuasCatalog.salahDuas
+        val ids = duas.map { it.id }.toSet()
+        listOf(
+            "sana",
+            "taawwudh_tasmiyah",
+            "ruku_tasbih",
+            "qawmah_tasmi",
+            "sujood_tasbih",
+            "jalsa_between_sujoods",
+            "tashahhud",
+            "durood_ibrahim",
+            "dua_masura",
+            "dua_qunoot_hanafi",
+            "dua_qunoot_shafii",
+            "ayat_al_kursi_after_salah",
+            "tasbih_fatimi",
+            "dua_after_adhan"
+        ).forEach { expectedId ->
+            assertTrue("Missing salah dua: $expectedId", expectedId in ids)
+        }
+        assertTrue(duas.any { it.category == DuaCategory.INSIDE_SALAH })
+        assertTrue(duas.all { it.arabic.isNotBlank() && it.pronunciationBn.isNotBlank() && it.translationBn.isNotBlank() && it.translationEn.isNotBlank() && it.referenceEn.isNotBlank() })
+        assertTrue(AdhkarAndNamesCatalog.authenticDuas.containsAll(duas))
     }
 }

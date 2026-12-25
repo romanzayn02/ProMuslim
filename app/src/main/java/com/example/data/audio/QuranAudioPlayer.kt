@@ -1,6 +1,7 @@
 package com.example.data.audio
 
 import android.content.Context
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.annotation.OptIn
@@ -12,6 +13,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
@@ -103,13 +105,19 @@ class QuranAudioPlayer(
         val upstream = OkHttpDataSource.Factory(httpClient)
             .setUserAgent("ProMuslim/2.0 (Android; Media3)")
         val cache = mediaCache
-        if (cache != null) {
+        val networkFactory: DataSource.Factory = if (cache != null) {
             CacheDataSource.Factory()
                 .setCache(cache)
                 .setUpstreamDataSourceFactory(upstream)
                 .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         } else {
             upstream
+        }
+        val ctx = appContext
+        if (ctx != null) {
+            DefaultDataSource.Factory(ctx, networkFactory)
+        } else {
+            networkFactory
         }
     }
 
@@ -653,7 +661,12 @@ class QuranAudioPlayer(
         if (startIndex > endIndex) return
         val cache = mediaCache ?: return
         for (idx in startIndex..endIndex) {
-            val url = currentQueue.getOrNull(idx)?.audioUrl.orEmpty()
+            val item = currentQueue.getOrNull(idx) ?: continue
+            val localFile = appContext?.let {
+                QuranAudioDownloadManager.getLocalAyahFileIfAvailable(it, item.surahNumber, item.globalAyahNumber)
+            }
+            if (localFile != null) continue
+            val url = item.audioUrl
             if (url.isBlank()) continue
             ioScope.launch {
                 if (generationCounter.get() != generation) return@launch
@@ -691,11 +704,21 @@ class QuranAudioPlayer(
     }
 
     private fun buildMediaItem(item: AyahItem): MediaItem {
-        return MediaItem.Builder()
-            .setMediaId("${item.surahNumber}:${item.ayahNumberInSurah}")
-            .setUri(item.audioUrl)
-            .setCustomCacheKey(item.audioUrl)
-            .build()
+        val localFile = appContext?.let {
+            QuranAudioDownloadManager.getLocalAyahFileIfAvailable(it, item.surahNumber, item.globalAyahNumber)
+        }
+        return if (localFile != null) {
+            MediaItem.Builder()
+                .setMediaId("${item.surahNumber}:${item.ayahNumberInSurah}")
+                .setUri(Uri.fromFile(localFile))
+                .build()
+        } else {
+            MediaItem.Builder()
+                .setMediaId("${item.surahNumber}:${item.ayahNumberInSurah}")
+                .setUri(item.audioUrl)
+                .setCustomCacheKey(item.audioUrl)
+                .build()
+        }
     }
 
     private fun handlePlaybackError() {

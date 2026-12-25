@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -21,7 +22,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +34,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +57,9 @@ import com.example.domain.model.AyahItem
 import com.example.domain.model.DesignStyle
 import com.example.domain.model.SurahSummary
 import com.example.ui.components.EightPointedStarBadge
+import com.example.ui.components.QuranAudioDownloadsSheet
 import com.example.ui.theme.AdaptiveDesignSurface
+import com.example.ui.theme.AdaptiveLoadingIndicator
 import com.example.ui.theme.AdaptiveSearchField
 import com.example.ui.theme.AdaptiveSegmentedControl
 import com.example.ui.theme.AmiriFontFamily
@@ -70,12 +81,32 @@ fun QuranDirectoryScreen(
     onSelectTab: (Int) -> Unit,
     onOpenSurah: (Int, Int) -> Unit,
     onToggleBookmark: (AyahItem) -> Unit,
+    onDownloadSurahs: (List<Int>) -> Unit = {},
+    onDownloadSingleSurah: (Int) -> Unit = {},
+    onCancelAudioDownloads: () -> Unit = {},
+    onDeleteSurahAudio: (Int) -> Unit = {},
+    onDeleteAllSurahAudio: () -> Unit = {},
+    onClearAudioDownloadError: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val lang = LocalAppLanguage.current
     val useBnDigits = LocalUseBanglaDigits.current
     val designStyle = LocalDesignStyle.current
     val isLiquidGlass = designStyle == DesignStyle.LIQUID_GLASS
+    var showAudioDownloadsSheet by rememberSaveable { mutableStateOf(false) }
+
+    if (showAudioDownloadsSheet) {
+        QuranAudioDownloadsSheet(
+            downloadState = state.audioDownloadState,
+            onDownloadSurahs = onDownloadSurahs,
+            onDownloadSingleSurah = onDownloadSingleSurah,
+            onCancelDownloads = onCancelAudioDownloads,
+            onDeleteSurah = onDeleteSurahAudio,
+            onDeleteAll = onDeleteAllSurahAudio,
+            onClearError = onClearAudioDownloadError,
+            onDismiss = { showAudioDownloadsSheet = false }
+        )
+    }
 
     val lastReadMeta = SurahCatalog.all114Surahs.firstOrNull { it.number == state.lastRead.surahNumber }
     val lastReadSurahDisplay = if (lang == AppLanguage.BANGLA && lastReadMeta != null) {
@@ -96,20 +127,61 @@ fun QuranDirectoryScreen(
         ) {
             Spacer(modifier = Modifier.height(14.dp))
 
-            Text(
-                text = AppStrings.tr(lang, "আল-কুরআনুল কারীম", "The Noble Qur'an"),
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = AppStrings.tr(
-                    lang,
-                    "উসমানী লিপি • বাংলা ও ইংরেজি অনুবাদ • মিশারি আল-আফাসি তিলাওয়াত",
-                    "Uthmani Script • Bangla & English Translation • Mishary Alafasy Audio"
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = AppStrings.tr(lang, "আল-কুরআনুল কারীম", "The Noble Qur'an"),
+                        style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = AppStrings.tr(
+                            lang,
+                            "সম্পূর্ণ ১১৪ সূরা অফলাইন টেক্সট • অন-ডিমান্ড অডিও ডাউনলোড",
+                            "Full 114 Surahs Offline Text • On-Demand Audio Downloads"
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                val dlCount = state.audioDownloadState.downloadedSurahs.size
+                val isDownloading = state.audioDownloadState.isDownloading
+                FilledTonalButton(
+                    onClick = { showAudioDownloadsSheet = true },
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.testTag("quran_open_audio_downloads_button")
+                ) {
+                    if (isDownloading) {
+                        AdaptiveLoadingIndicator(modifier = Modifier.size(15.dp))
+                    } else {
+                        Icon(
+                            imageVector = Icons.Outlined.CloudDownload,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (dlCount > 0) {
+                            AppStrings.digits(
+                                AppStrings.tr(lang, "অডিও $dlCount/১১৪", "Audio $dlCount"),
+                                useBnDigits
+                            )
+                        } else {
+                            AppStrings.tr(lang, "অডিও", "Audio")
+                        },
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -217,64 +289,165 @@ fun QuranDirectoryScreen(
             val bookmarkCountStr = AppStrings.number(state.bookmarkedAyahs.size, useBnDigits)
             AdaptiveSegmentedControl(
                 items = listOf(
-                    AppStrings.tr(lang, "১১৪ সূরা", "114 Surahs"),
-                    "${AppStrings.tr(lang, "বুকমার্ককৃত আয়াত", "Bookmarked")} ($bookmarkCountStr)"
+                    AppStrings.tr(lang, "১১৪ সূরা", "All 114"),
+                    AppStrings.tr(lang, "নামাজের সূরা", "Salah Surahs"),
+                    "${AppStrings.tr(lang, "বুকমার্ক", "Saved")} ($bookmarkCountStr)"
                 ),
-                selectedIndex = state.selectedTabIndex,
+                selectedIndex = state.selectedTabIndex.coerceIn(0, 2),
                 onSelect = onSelectTab,
                 testTagPrefix = "quran_tab"
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            if (state.selectedTabIndex == 0) {
-                AdaptiveSearchField(
-                    value = state.searchQuery,
-                    onValueChange = onSearchQueryChange,
-                    placeholder = AppStrings.tr(
-                        lang,
-                        "সূরার নাম, অর্থ বা নম্বর দিয়ে খুঁজুন (যেমন: ইয়াসিন, ৩৬)...",
-                        "Search Surah by name, meaning, or number..."
-                    ),
-                    testTagName = "surah_search_input"
-                )
+            when (state.selectedTabIndex.coerceIn(0, 2)) {
+                0 -> {
+                    AdaptiveSearchField(
+                        value = state.searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        placeholder = AppStrings.tr(
+                            lang,
+                            "সূরার নাম, অর্থ বা নম্বর দিয়ে খুঁজুন (যেমন: ইয়াসিন, ৩৬)...",
+                            "Search Surah by name, meaning, or number..."
+                        ),
+                        testTagName = "surah_search_input"
+                    )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .testTag("surah_directory_list"),
-                    contentPadding = PaddingValues(bottom = 128.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(state.filteredSurahs, key = { it.number }) { surah ->
-                        SurahListItemCard(
-                            surah = surah,
-                            onClick = { onOpenSurah(surah.number, 1) }
-                        )
-                    }
-                }
-            } else {
-                if (state.bookmarkedAyahs.isEmpty()) {
-                    EmptyBookmarksView()
-                } else {
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
-                            .testTag("bookmarked_ayahs_list"),
+                            .testTag("surah_directory_list"),
                         contentPadding = PaddingValues(bottom = 128.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(
-                            items = state.bookmarkedAyahs,
-                            key = { "${it.surahNumber}_${it.ayahNumberInSurah}" }
-                        ) { ayah ->
-                            BookmarkedAyahCard(
-                                ayah = ayah,
-                                onOpenSurah = { onOpenSurah(ayah.surahNumber, ayah.ayahNumberInSurah) },
-                                onRemoveBookmark = { onToggleBookmark(ayah) }
+                        items(state.filteredSurahs, key = { it.number }) { surah ->
+                            val isDl = surah.number in state.audioDownloadState.downloadedSurahs
+                            val isQueued = state.audioDownloadState.activeDownload?.queuedSurahNumbers?.contains(surah.number) == true
+                            SurahListItemCard(
+                                surah = surah,
+                                isAudioDownloaded = isDl,
+                                isAudioDownloading = isQueued,
+                                onDownloadAudio = { onDownloadSingleSurah(surah.number) },
+                                onClick = { onOpenSurah(surah.number, 1) }
                             )
+                        }
+                    }
+                }
+
+                1 -> {
+                    val salahSurahs = SurahCatalog.all114Surahs
+                        .filter { it.number in SurahCatalog.salahSurahNumbers }
+                        .map {
+                            SurahSummary(
+                                it.number, it.arabicName, it.englishName, it.englishTranslation,
+                                it.banglaName, it.banglaMeaning, it.revelationType, it.ayahCount
+                            )
+                        }
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag("salah_surahs_list"),
+                        contentPadding = PaddingValues(bottom = 128.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                AdaptiveDesignSurface(
+                                    onClick = { onOpenSurah(2, 255) },
+                                    shape = RoundedCornerShape(18.dp),
+                                    tone = SurfaceTone.PRIMARY_CONTAINER,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp)) {
+                                        Text(
+                                            text = AppStrings.tr(lang, "আয়াতুল কুরসী", "Ayatul Kursi"),
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                        Text(
+                                            text = AppStrings.digits(AppStrings.tr(lang, "সূরা বাকারা ২:২৫৫", "Al-Baqarah 2:255"), useBnDigits),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                        )
+                                    }
+                                }
+                                AdaptiveDesignSurface(
+                                    onClick = { onOpenSurah(2, 285) },
+                                    shape = RoundedCornerShape(18.dp),
+                                    tone = SurfaceTone.PRIMARY_CONTAINER,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp)) {
+                                        Text(
+                                            text = AppStrings.tr(lang, "বাকারার শেষ ২ আয়াত", "Last 2 of Baqarah"),
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                                        )
+                                        Text(
+                                            text = AppStrings.digits(AppStrings.tr(lang, "সূরা বাকারা ২:২৮৫-২৮৬", "Al-Baqarah 2:285-286"), useBnDigits),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        item {
+                            FilledTonalButton(
+                                onClick = { showAudioDownloadsSheet = true },
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = AppStrings.tr(
+                                        lang,
+                                        "নামাজের সূরাগুলোর অডিও ডাউনলোড / ম্যানেজ করুন",
+                                        "Download / Manage Salah Surah Audio"
+                                    ),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                        items(salahSurahs, key = { it.number }) { surah ->
+                            val isDl = surah.number in state.audioDownloadState.downloadedSurahs
+                            val isQueued = state.audioDownloadState.activeDownload?.queuedSurahNumbers?.contains(surah.number) == true
+                            SurahListItemCard(
+                                surah = surah,
+                                isAudioDownloaded = isDl,
+                                isAudioDownloading = isQueued,
+                                onDownloadAudio = { onDownloadSingleSurah(surah.number) },
+                                onClick = { onOpenSurah(surah.number, 1) }
+                            )
+                        }
+                    }
+                }
+
+                else -> {
+                    if (state.bookmarkedAyahs.isEmpty()) {
+                        EmptyBookmarksView()
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("bookmarked_ayahs_list"),
+                            contentPadding = PaddingValues(bottom = 128.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(
+                                items = state.bookmarkedAyahs,
+                                key = { "${it.surahNumber}_${it.ayahNumberInSurah}" }
+                            ) { ayah ->
+                                BookmarkedAyahCard(
+                                    ayah = ayah,
+                                    onOpenSurah = { onOpenSurah(ayah.surahNumber, ayah.ayahNumberInSurah) },
+                                    onRemoveBookmark = { onToggleBookmark(ayah) }
+                                )
+                            }
                         }
                     }
                 }
@@ -286,6 +459,9 @@ fun QuranDirectoryScreen(
 @Composable
 private fun SurahListItemCard(
     surah: SurahSummary,
+    isAudioDownloaded: Boolean = false,
+    isAudioDownloading: Boolean = false,
+    onDownloadAudio: () -> Unit = {},
     onClick: () -> Unit
 ) {
     val lang = LocalAppLanguage.current
@@ -302,7 +478,7 @@ private fun SurahListItemCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 13.dp),
+                .padding(start = 14.dp, end = 6.dp, top = 11.dp, bottom = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -329,12 +505,46 @@ private fun SurahListItemCard(
                 }
             }
 
-            Text(
-                text = surah.arabicName,
-                fontFamily = AmiriFontFamily,
-                fontSize = 24.sp,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = surah.arabicName,
+                    fontFamily = AmiriFontFamily,
+                    fontSize = 24.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                when {
+                    isAudioDownloading -> {
+                        AdaptiveLoadingIndicator(
+                            modifier = Modifier
+                                .padding(horizontal = 12.dp)
+                                .size(18.dp)
+                        )
+                    }
+                    isAudioDownloaded -> {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = AppStrings.tr(lang, "অডিও ডাউনলোড করা আছে", "Audio Downloaded"),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .padding(horizontal = 11.dp)
+                                .size(20.dp)
+                        )
+                    }
+                    else -> {
+                        IconButton(
+                            onClick = onDownloadAudio,
+                            modifier = Modifier.minimumInteractiveComponentSize()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Download,
+                                contentDescription = AppStrings.tr(lang, "অডিও ডাউনলোড করুন", "Download Audio"),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -579,7 +579,11 @@ fun ProMuslimAppShell(
                             onTogglePauseResumeAudio = quranViewModel::togglePauseResumeAudio,
                             onSkipPreviousAyah = quranViewModel::skipPreviousAyah,
                             onSkipNextAyah = quranViewModel::skipNextAyah,
-                            onStopAudio = quranViewModel::stopAudio
+                            onStopAudio = quranViewModel::stopAudio,
+                            audioDownloadState = quranState.audioDownloadState,
+                            onDownloadSurahAudio = quranViewModel::downloadSingleSurah,
+                            onDeleteSurahAudio = quranViewModel::deleteSurahAudio,
+                            onCancelAudioDownload = quranViewModel::cancelAudioDownloads
                         )
                     }
                 }
@@ -930,7 +934,13 @@ private fun TabPageSlot(
                 onSearchQueryChange = quranViewModel::onSearchQueryChange,
                 onSelectTab = quranViewModel::selectDirectoryTab,
                 onOpenSurah = quranViewModel::openSurah,
-                onToggleBookmark = quranViewModel::toggleBookmark
+                onToggleBookmark = quranViewModel::toggleBookmark,
+                onDownloadSurahs = quranViewModel::downloadSurahs,
+                onDownloadSingleSurah = quranViewModel::downloadSingleSurah,
+                onCancelAudioDownloads = quranViewModel::cancelAudioDownloads,
+                onDeleteSurahAudio = quranViewModel::deleteSurahAudio,
+                onDeleteAllSurahAudio = quranViewModel::deleteAllSurahAudio,
+                onClearAudioDownloadError = quranViewModel::clearAudioDownloadError
             )
         }
 

@@ -56,7 +56,7 @@ object AdhkarAndNamesCatalog {
         )
     )
 
-    val authenticDuas: List<DuaItem> = listOf(
+    val authenticDuas: List<DuaItem> = SalahDuasCatalog.salahDuas + listOf(
         DuaItem(
             id = "sayyidul_istighfar",
             titleEn = "Sayyidul Istighfar (Master Supplication for Forgiveness)",

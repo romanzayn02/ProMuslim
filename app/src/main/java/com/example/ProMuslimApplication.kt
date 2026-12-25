@@ -3,6 +3,7 @@ package com.example
 import android.app.Application
 import com.example.data.alarm.PrayerAlertPlaybackService
 import com.example.data.alarm.PrayerAlertScheduler
+import com.example.data.audio.QuranAudioDownloadManager
 import com.example.data.audio.QuranAudioPlaybackService
 import com.example.data.audio.QuranAudioPlayer
 import com.example.data.local.ProMuslimDatabase
@@ -24,11 +25,13 @@ class AppContainer(val application: Application) {
     val repository = ProMuslimRepository(
         dao = database.dao(),
         quranApi = NetworkModule.quranApi,
-        geocodingApi = NetworkModule.geocodingApi
+        geocodingApi = NetworkModule.geocodingApi,
+        appContext = application.applicationContext
     )
     val compassController = CompassSensorController(application)
     val locationHelper = LocationProviderHelper(application)
     val quranAudioPlayer = QuranAudioPlayer(application)
+    val quranAudioDownloadManager = QuranAudioDownloadManager(application)
     val alertScheduler = PrayerAlertScheduler(application)
 }
 
@@ -46,6 +49,7 @@ class ProMuslimApplication : Application() {
         QuranAudioPlaybackService.ensureChannel(this)
         appScope.launch {
             container.repository.ensureSeeded()
+            container.quranAudioDownloadManager.refreshLocalInventory()
             container.alertScheduler.scheduleAllFromStoredPreferences()
         }
         appScope.launch {
